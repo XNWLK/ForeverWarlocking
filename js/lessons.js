@@ -85,7 +85,7 @@ function manaCheck() {
 export function lessonsFor(WL, build) {
   const rot = build.rotation ? WL.expandGroups(build) : [], has = function (a) { return rot.indexOf(a) >= 0; };   // groups put in place
   const name = function (k) { return (WL.SPELLS[k] && WL.SPELLS[k].name) || k; };
-  const line = function (a) { return String((WL.actionLabel && WL.actionLabel(build, a)) || a).replace(/\s*\[A\d+\]/g, ''); };
+  const line = function (a) { return String((WL.actionLabel && WL.actionLabel(build, a)) || a).replace(/\s*\[A\d+\]/g, '').replace(/ or has less than 0 s left/, ''); };   // sim v232: at 0 s the brand line is the old one
   const filler = rot[rot.length - 1], fillerSpell = filler === 'searingPain' ? 'searingPain' : filler === 'incinerate' ? 'incinerate' : filler === 'wrack' ? 'wrack' : 'shadowBolt';
   const dots = ['corruption', 'immolate', 'siphonLife'].filter(has);
   const list = [];
@@ -125,10 +125,13 @@ export function lessonsFor(WL, build) {
   }
 
   if (has('searingPainBrand')) {
+    // Sim v232: Shadow Demo also renews the brand with less than `sec` s left on it (0 = only when it is down).
+    const brandEarly = WL.actionParams ? WL.actionParams(build, 'searingPainBrand').sec : 0;
     list.push({
       id: 'brand', title: 'Demonic Brand',
       text: ['A landed ' + name('searingPain') + ' brands the dummy with Demonic Brand. Every attack of your demon that lands spends a charge and adds a hit of its own.',
-             'When the charges are gone, the brand is down: "' + line('searingPainBrand') + '". Watch the brand among the dummy\'s debuffs and renew it soon after it is used up.'],
+             'When the charges are gone, the brand is down: "' + line('searingPainBrand') + '". Watch the brand among the dummy\'s debuffs and renew it soon after it is used up.',
+             brandEarly ? 'Renew it a little early too: with less than ' + brandEarly + ' seconds left on the brand, cast ' + name('searingPain') + ' again, so the new brand is on before the old one ends.' : ''].filter(Boolean),
       test: { text: '60 seconds on one dummy. Keep the brand on it.', targets: 1, fight: { timed: true, seconds: 60 },
               checks: [upCheck('Demonic Brand', ['brand'], 10, 60)] }
     });
@@ -183,7 +186,9 @@ export function lessonsFor(WL, build) {
   list.push({
     id: 'mana', title: 'Mana and Life Tap',
     text: ['Life Tap turns health into mana. Tap before you run dry, not after: "' + line('lifeTapNeed') + '". A press that fails for lack of mana is time lost.',
-           'Do not tap more than you need: each tap costs a global cooldown, and mana left at the end is wasted. While you have to move, a Life Tap is a good thing to do - it is instant.'],
+           // Sim v232: a build can hold that tap (Shadow Demo: not in the last 15 s of Bane of Doom)
+           build.actWhen && build.actWhen.lifeTapNeed && JSON.stringify(build.actWhen.lifeTapNeed).indexOf('baneOfDoom') >= 0 ? 'No tap while Bane of Doom is about to explode: its explosion then lands while your damage bonuses are up.' : '',
+           'Do not tap more than you need: each tap costs a global cooldown, and mana left at the end is wasted. While you have to move, a Life Tap is a good thing to do - it is instant.'].filter(Boolean),
     test: { text: 'Three minutes on one dummy. Mana decides it.', targets: 1, fight: { timed: true, seconds: 180 },
             checks: [manaCheck(), idleCheck(6)] }
   });

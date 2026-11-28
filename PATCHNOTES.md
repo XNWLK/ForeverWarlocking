@@ -6,6 +6,9 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-11-28
+- Shadow Demo, as in the Warlock SIM: Searing Pain also renews Demonic Brand when it has less than 3 seconds left, and
+  no Life Tap for mana in the last 15 seconds of Bane of Doom, so its explosion lands while your damage bonuses are up.
+  The hint, the Demonic Brand lesson and the Life Tap lesson say so; Shadow Demo is now 913 in the build list.
 - Decimation, as in the Warlock SIM: its extra 6% Shadow Bolt and Searing Pain damage now counts at any boss health;
   only the fast Soul Fire still needs the boss below 35%. The build list's numbers are the sim's new ones (Fire Demo
   922, Shadow Demo 909).

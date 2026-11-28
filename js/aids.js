@@ -96,7 +96,11 @@ export function createAids(WL, handlers) {
     if (a === 'deathCoilFinisher') return 'the fight is nearly over: the filler would not land in time';
     if (a === 'searingPainExecute') return 'execute phase';
     if (a === 'searingPainDecimation') return 'execute phase: it sets off Decimation for Soul Fire';
-    if (a === 'searingPainBrand') return 'Demonic Brand is not on ' + there;
+    if (a === 'searingPainBrand') {                       // sim v232: also when the brand is about to run out (params sec)
+      const t = combat.state.targets && combat.state.targets[w.target];
+      const up = t && t.deb.brand > combat.state.t && t.brandCharges > 0;
+      return up ? 'Demonic Brand is about to run out on ' + there : 'Demonic Brand is not on ' + there;
+    }
     if (a === 'soulFire') return 'Decimation is up';
     if (a === 'lifeTapPet') return 'your pet is nearly out of mana';
     if (a === 'lifeTapBelow' || a === 'lifeTapNeed') {

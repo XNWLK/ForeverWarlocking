@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "42a9e3e",
-    "subject":  "v230: Decimation at any boss health; Green Lenses; Emblem per enemy on Rain of Fire; Blade binary",
+    "commit":  "38e8edb",
+    "subject":  "v232: Shadow Demo brand / Life Tap timing; copies keep their gear list; APL export closer to the other sim",
     "uncommittedChanges":  false,
-    "synced":  "2026-11-28 02:50",
+    "synced":  "2026-11-28 16:07",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
