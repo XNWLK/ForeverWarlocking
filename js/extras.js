@@ -108,7 +108,7 @@ function el(tag, text, className) {
   if (className) node.className = className;
   return node;
 }
-function tidy(text) { return String(text).replace(/\s*\[A\d+\]/g, '').replace(/\s*\*\s*\(+1\)+/g, '').replace(/ or has less than 0 s left/, '').replace(/ {2,}/g, ' '); }   // sim v232: the brand line at 0 s
+function tidy(text) { return String(text).replace(/\s*\[A\d+\]/g, '').replace(/\s*\*\s*\(+1\)+/g, '').replace(/ or has less than 0 s left/, '').replace(/, cast again on itself after its tick 0 \(0 = never\)/, '').replace(/ {2,}/g, ' '); }   // sim v232 / v233: the brand line at 0 s, the Wrack filler at tick 0 (as they were)
 function copyText(text, button) {
   function done(ok) {
     const before = button.textContent;

@@ -98,13 +98,12 @@ for (const scene of SCENES) {
                                                   pre ? { timedDuration: DURATION } : { linearDuration: DURATION }));
         const problems = [];
         let manaOff = 0;
-        let freeSince = 0;                 // when the caster became free after the last cast (the engine waits from there)
         let shift = 0;                     // a precast: the fight begins when it lands, that much after the clock here started
         if (pre) {
           combat.update(0, ctx);
           const started = combat.press(pre, ctx);
           if (!started.ok || !combat.state.cast) problems.push('precast ' + pre + ' refused (' + started.reason + ')');
-          else { shift = combat.state.cast.end; freeSince = combat.readyAt(); }
+          else shift = combat.state.cast.end;
         } else {
           combat.petCommand('attack', 1);
           combat.update(0, ctx);
@@ -123,7 +122,11 @@ for (const scene of SCENES) {
           let at = logged, off = 0.00051;
           // Firm moments first: when you became free, a queued event, the edges of a movement phase. The 0.1 s idle steps
           // only when none of those fits (an idle step can lie a hair closer to the rounded time than the real moment).
-          const firm = [combat.readyAt()].concat(combat.eventTimes());
+          const firm = [combat.readyAt(), combat.freeAt()].concat(combat.eventTimes());
+          // Sim v233: a channel cut for a higher spell is cut the reaction time after the tick that found it.
+          const ch = combat.state.channel;
+          if (ch && ch.tickAt != null) firm.push(ch.tickAt + combat.channelEndDelay);
+          const freeSince = combat.freeAt();   // when the caster became free (the engine waits from there; after a channel's own end its reaction time later)
           if (cfg.fight.moveEvery) {
             const k = Math.floor(entry.t / cfg.fight.moveEvery);
             firm.push(shift + k * cfg.fight.moveEvery, shift + k * cfg.fight.moveEvery + cfg.fight.moveDuration);
@@ -174,7 +177,6 @@ for (const scene of SCENES) {
           }
           const result = combat.press(key, cuts.has(entry.t) ? Object.assign({}, ctx, { cutAtTick: true }) : ctx);
           if (!result.ok) problems.push('refused ' + entry.spell + ' at ' + entry.t + ' s (' + result.reason + ')');
-          freeSince = Math.max(combat.readyAt(), combat.state.channel ? combat.state.channel.end : 0);
         }
         combat.update(DURATION + shift, ctx);
         if (pre && Math.abs((combat.state.fightStart === null ? -1 : combat.state.fightStart) - shift) > 1e-9) problems.push('the fight did not begin when the precast landed');

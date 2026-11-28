@@ -85,7 +85,7 @@ function manaCheck() {
 export function lessonsFor(WL, build) {
   const rot = build.rotation ? WL.expandGroups(build) : [], has = function (a) { return rot.indexOf(a) >= 0; };   // groups put in place
   const name = function (k) { return (WL.SPELLS[k] && WL.SPELLS[k].name) || k; };
-  const line = function (a) { return String((WL.actionLabel && WL.actionLabel(build, a)) || a).replace(/\s*\[A\d+\]/g, '').replace(/ or has less than 0 s left/, ''); };   // sim v232: at 0 s the brand line is the old one
+  const line = function (a) { return String((WL.actionLabel && WL.actionLabel(build, a)) || a).replace(/\s*\[A\d+\]/g, '').replace(/ or has less than 0 s left/, '').replace(/, cast again on itself after its tick 0 \(0 = never\)/, ''); };   // sim v232 / v233: at 0 the brand and Wrack lines are the old ones
   const filler = rot[rot.length - 1], fillerSpell = filler === 'searingPain' ? 'searingPain' : filler === 'incinerate' ? 'incinerate' : filler === 'wrack' ? 'wrack' : 'shadowBolt';
   const dots = ['corruption', 'immolate', 'siphonLife'].filter(has);
   const list = [];

@@ -6,6 +6,11 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-11-28
+- The sim you are compared with now reacts like a player around channels, as in the Warlock SIM: it waits 0.15 seconds
+  after a channel that ran to its end, and before it cuts one short for a more important spell. Wrack DS is 945 in the
+  build list (was 961); the other builds are unchanged. Your own key presses wait for nothing.
+- After a channel that ran to its end, a mana potion or rune is used 0.15 seconds later while you stand idle, as the
+  Warlock SIM does.
 - Shadow Demo, as in the Warlock SIM: Searing Pain also renews Demonic Brand when it has less than 3 seconds left, and
   no Life Tap for mana in the last 15 seconds of Bane of Doom, so its explosion lands while your damage bonuses are up.
   The hint, the Demonic Brand lesson and the Life Tap lesson say so; Shadow Demo is now 913 in the build list.

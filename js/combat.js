@@ -178,7 +178,7 @@ export function createCombat(opts) {
       gcdStart: 0, gcdReady: 0, cast: null, channel: null, ampUp: false,   // ampUp: Amplify Curse used and waiting for a Bane of Agony that lands
       wrackOn: 0,                                         // the target Wrack speeds DoTs up on (0 = none)
       wrackTime: 0, wrackOnAt: 0,                         // seconds Wrack channelled before its current channel, when that began
-      wasBusy: false, busyEnd: 0, idleBase: null, idleNext: null,   // the engine's 0.1 s steps while you are free (idleWalkAt)
+      wasBusy: false, busyEnd: 0, chanFree: 0, idleBase: null, idleNext: null,   // the engine's 0.1 s steps while you are free (idleWalkAt)
       lastSpend: -Infinity,                               // when mana was last spent (the 5-second rule)
       cds: {}, buffs: {}, togReady: -Infinity, petSent: false,
       target: 1, havoc: null,
@@ -1360,7 +1360,7 @@ export function createCombat(opts) {
     } else if (ev.type === 'chanEnd') {                  // a channel shortened by a hit ends early
       const c = S.channel;
       if (!c || c.inst !== ev.inst || c.end > S.t + EPS) return;
-      S.channel = null;
+      S.channel = null; S.chanFree = S.t + CED;
       syncWrack();
     } else if (ev.type === 'chanTick') {
       const c = S.channel;
@@ -1368,7 +1368,7 @@ export function createCombat(opts) {
       if (ev.t > c.end + EPS) return;                    // cut off by a hit; the channel's end closes it
       if (SPELLS[ev.key].aoe) aoeTick(ev.key, ev.i, c.target); else periodicTick(ev.key, c.snap, ev.i, c.target, false, true);
       c.done = ev.i + 1; c.tickAt = S.t;
-      if (!S.over && S.channel === c && ev.i === (c.ticks || table[ev.key].ticks) - 1) { S.channel = null; syncWrack(); }
+      if (!S.over && S.channel === c && ev.i === (c.ticks || table[ev.key].ticks) - 1) { S.channel = null; S.chanFree = S.t + CED; syncWrack(); }
       else if (!S.over && S.channel === c && SPELLS[ev.key].selfDamage && S.health <= selfTick(ev.key)) {   // the next tick would kill you
         S.channel = null;
         emit({ type: 'interrupt', key: ev.key, reason: 'health', channel: true });
@@ -1411,13 +1411,17 @@ export function createCombat(opts) {
       return (!cd || cd <= at + EPS) && stats.maxMana - S.mana >= (c.manaRestore.amount || stats.maxMana * c.manaRestore.pct / 100);
     });
   }
+  // After a channel that ran to its end (or the end a hit cut it to) the engine decides fight.channelEndDelayMs later (sim
+  // v233, a player's reaction time), so these steps begin then. Your own presses wait for nothing.
+  const CED = Math.max(0, (cfg.fight.channelEndDelayMs || 0) / 1000);
+  function freeAt() { return Math.max(S.gcdReady, S.busyEnd, S.chanFree); }
   function idleWalkAt(now) {
     const busy = !!(S.cast || S.channel);
     if (S.wasBusy && !busy) S.busyEnd = S.t;
     S.wasBusy = busy;
     const walk = TRK_APL && TRK.length > 0;
     if ((!walk && !MANA_ITEMS.length) || busy || S.over || S.fightStart === null) return Infinity;
-    const free = Math.max(S.gcdReady, S.busyEnd);
+    const free = freeAt();
     if (S.idleBase !== free) { S.idleBase = free; S.idleNext = free; }
     while (S.idleNext <= now + EPS && !(walk && TRK.some(function (x) { return trAplOk(x, S.idleNext); })) && !itemMaybe(S.idleNext)) S.idleNext += 0.1;   // the engine's steps
     return S.idleNext;
@@ -1741,6 +1745,7 @@ export function createCombat(opts) {
     petCommand: petCommand, setTarget: setTarget, spawn: spawn, pull: pull, tapGain: tapGain,
     press: press, update: update, reset: reset, blocked: blocked, readyAt: readyAt,
     eventTimes: function () { return events.map(function (ev) { return ev.t; }); },   // for the check script
+    freeAt: freeAt, channelEndDelay: CED,                                              // for the check script
     cancel: function () { if (!S.over) interrupt('cancelled'); queued = null; },
     castTime: castTime, gcd: gcd, cost: effectiveCost, selfTick: selfTick, buff: buff, debuff: debuff, dotLeft: dotLeft, ready: ready,
     alive: alive, havocOn: havocOn, eurekaUp: eurekaUp, executePhase: executePhase,

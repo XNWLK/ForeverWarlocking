@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "38e8edb",
-    "subject":  "v232: Shadow Demo brand / Life Tap timing; copies keep their gear list; APL export closer to the other sim",
+    "commit":  "a2a31bb",
+    "subject":  "v233: Reaction time after and before channels; Wrack DS 944.9",
     "uncommittedChanges":  false,
-    "synced":  "2026-11-28 16:07",
+    "synced":  "2026-11-28 22:06",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

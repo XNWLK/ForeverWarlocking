@@ -2,11 +2,11 @@
 // (default settings, best race of each build).
 window.FW_BUILD_ORDER = {
   "generated": "2026-11-28",
-  "simCommit": "38e8edb",
+  "simCommit": "a2a31bb",
   "order": [
     {
       "key": "wrack_ds",
-      "dps": 961.1,
+      "dps": 944.9,
       "race": "orc"
     },
     {
