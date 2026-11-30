@@ -612,7 +612,7 @@ export function createExtras(WL, handlers) {
     const clips = combat.result.track.clips;
     for (; watch.clips < clips.length; watch.clips++) {
       const c = clips[watch.clips];
-      if (c.by === c.key && c.ticks > 0 && character.spells[c.key] && combat.fightSeconds() - c.t < 1) {   // not the old ones when the switch is turned on mid-fight
+      if (c.by === c.key && c.ticks > 0 && !c.wanted && character.spells[c.key] && combat.fightSeconds() - c.t < 1) {   // not the old ones when the switch is turned on mid-fight
         callout(character.spells[c.key].name + ' cast again with ' + c.left.toFixed(1) + ' s left: ' + (c.ticks === 1 ? '1 tick' : c.ticks + ' ticks') + ' cut off' + (character.targets > 1 ? ' on dummy ' + c.target : ''));
       }
     }

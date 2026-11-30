@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "a2a31bb",
-    "subject":  "v233: Reaction time after and before channels; Wrack DS 944.9",
+    "commit":  "1f0ae08",
+    "subject":  "v234: Smarter cooldown timing, armory import, What should I get next?",
     "uncommittedChanges":  false,
-    "synced":  "2026-11-28 22:06",
+    "synced":  "2026-11-30 17:44",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

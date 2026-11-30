@@ -4,6 +4,8 @@
 // the lessons that fit its spells too. Nothing here changes a fight: the test is an ordinary challenge (main.js),
 // and the checks read the fight's record when it is over.
 
+import { earlyWindow } from './combat.js';
+
 // What a check gets: { res: the fight's result (js/combat.js), seconds, sim: the worker's numbers for the same fight,
 // procs: { all, used, mean, lost } (Shadow Trance and Decimation), targets }.
 function base(key) { return String(key).replace(/^x\d+:/, ''); }
@@ -51,7 +53,7 @@ function castsCheck(name, key, share) {
 function clipCheck(keys, most) {
   return { label: 'DoTs cast again too early (cutting off ticks): at most ' + most,
            test: function (r) {
-             const n = (r.res.track.clips || []).filter(function (c) { return c.by === c.key && c.ticks > 0 && keys.indexOf(c.key) >= 0; }).length;
+             const n = (r.res.track.clips || []).filter(function (c) { return c.by === c.key && c.ticks > 0 && !c.wanted && keys.indexOf(c.key) >= 0; }).length;
              return { ok: n <= most, value: String(n) };
            } };
 }
@@ -88,6 +90,11 @@ export function lessonsFor(WL, build) {
   const line = function (a) { return String((WL.actionLabel && WL.actionLabel(build, a)) || a).replace(/\s*\[A\d+\]/g, '').replace(/ or has less than 0 s left/, '').replace(/, cast again on itself after its tick 0 \(0 = never\)/, ''); };   // sim v232 / v233: at 0 the brand and Wrack lines are the old ones
   const filler = rot[rot.length - 1], fillerSpell = filler === 'searingPain' ? 'searingPain' : filler === 'incinerate' ? 'incinerate' : filler === 'wrack' ? 'wrack' : 'shadowBolt';
   const dots = ['corruption', 'immolate', 'siphonLife'].filter(has);
+  // Since sim v234 a build's own rules can renew a DoT a moment early on purpose (Wrack DS: Bane of Agony and Siphon Life).
+  const early = ['corruption', 'immolate', 'siphonLife', 'baneOfAgony'].map(function (k) { return { key: k, sec: earlyWindow(WL, build, k) }; }).filter(function (e) { return e.sec > 0; });
+  const seconds = function (n) { return n + (n === 1 ? ' second' : ' seconds'); };
+  const earlyText = early.length ? 'One exception in this build: when you are free anyway (right after a DoT cast' + (has('wrack') ? ' or a full ' + name('wrack') : '') + '), renew ' +
+    early.map(function (e) { return name(e.key) + ' with ' + seconds(e.sec) + ' or less left'; }).join(' and ') + (has('wrack') ? ', so ' + (early.length > 1 ? 'they do' : 'it does') + ' not have to cut the next ' + name('wrack') : '') + '. That does not count as too early.' : '';
   const list = [];
 
   list.push({
@@ -104,7 +111,7 @@ export function lessonsFor(WL, build) {
       id: 'dots', title: 'Damage over time',
       text: ['Your ' + dots.map(name).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' ' + (dots.length > 1 ? 'deal' : 'deals') + ' damage over time. Keep ' + (dots.length > 1 ? 'them' : 'it') + ' on the dummy all fight: cast ' + (dots.length > 1 ? 'each' : 'it') + ' again when it runs out.',
              'Cast again too early and the ticks that were still to come are lost: a DoT cast over itself starts again, it does not add up. The best moment is just as it runs out - for a spell with a cast bar, start it so that it lands then.',
-             'The DoT timers in the bar on the right (Show) help: gold means "cast it again now". Hold on to this lesson\'s rule of thumb: never let one fall off, never cut one short.'],
+             'The DoT timers in the bar on the right (Show) help: gold means "cast it again now". Hold on to this lesson\'s rule of thumb: never let one fall off, never cut one short.', early.some(function (e) { return e.key !== 'baneOfAgony'; }) ? earlyText : ''].filter(Boolean),
       test: { text: '90 seconds on one dummy. Keep your DoTs up without cutting them short.', targets: 1, fight: { timed: true, seconds: 90 },
               checks: dots.map(function (k) { return upCheck(name(k), [k], 8, 75); }).concat([clipCheck(dots, 2)]) }
     });
@@ -119,7 +126,8 @@ export function lessonsFor(WL, build) {
       id: 'curses', title: 'Curses and Banes',
       text: [has('curseOfElements') ? 'Curse of the Elements makes the dummy take 10% more damage from all your spells and takes away its resistance. It comes first: keep it up from the start to the end.' : '',
              has('bane') ? 'One Bane at a time: "' + line('bane') + '". Bane of Doom is one big hit after a minute; Bane of Agony ticks, slowly at first, then harder. When Doom is on cooldown or the fight is about to end, Agony fills in.'
-               : has('baneOfAgony') ? 'Bane of Agony ticks slowly at first, then harder. Keep it up all fight: "' + line('baneOfAgony') + '".' : ''].filter(Boolean),
+               : has('baneOfAgony') ? 'Bane of Agony ticks slowly at first, then harder. Keep it up all fight: "' + line('baneOfAgony') + '".' : '',
+             early.some(function (e) { return e.key === 'baneOfAgony'; }) ? earlyText : ''].filter(Boolean),
       test: { text: 'Three minutes on one dummy. Keep your curse and your Bane up.', targets: 1, fight: { timed: true, seconds: 180 }, checks: checks }
     });
   }
@@ -140,10 +148,14 @@ export function lessonsFor(WL, build) {
   if (has('shadowTrance')) {
     // A build can hold the proc (actWhen; Wrack DS since sim v173: only with 8 s or less left, so it does not cut a Wrack short).
     const held = !!(build.actWhen && build.actWhen.shadowTrance);
+    // Sim v234: at once when free (not in a running Wrack), else with 6 s or less left.
+    const parts = held && build.actWhen.shadowTrance.t === 'any' && Array.isArray(build.actWhen.shadowTrance.c) ? build.actWhen.shadowTrance.c : [];
+    const whenLeft = (parts.filter(function (c) { return c.t === 'aura' && c.aura === 'shadowTrance'; })[0] || {}).v, whenFree = has('wrack') && whenLeft > 0 && parts.some(function (c) { return c.t === 'fsr'; });
     list.push({
       id: 'trance', title: 'Shadow Trance',
       text: ['Each tick of your Corruption' + (has('wrack') ? ' and ' + name('wrack') : '') + ' may give you Shadow Trance: your next ' + name('shadowBolt') + ' is instant. It shows on your buffs, and the ' + name('shadowBolt') + ' button lights up.',
-             (held ? 'Use it as the sim does: "' + line('shadowTrance') + '"' + (has('wrack') ? ', so a proc that comes during ' + name('wrack') + ' does not cut it short at once' : '') + '. Then use it before it runs out.'
+             (whenFree ? 'Use it right away when you are free: after a DoT cast or a full ' + name('wrack') + '. While ' + name('wrack') + ' runs, hold it and cut the channel only when the proc is about to run out (' + whenLeft + ' s left).'
+              : held ? 'Use it as the sim does: "' + line('shadowTrance') + '"' + (has('wrack') ? ', so a proc that comes during ' + name('wrack') + ' does not cut it short at once' : '') + '. Then use it before it runs out.'
                    : 'Use it at once: "' + line('shadowTrance') + '".') + ' Another proc while it is up is wasted, and it runs out after 10 s. With Corruption on more dummies it comes more often.',
              'The proc alerts (Show, in the bar on the right) make it hard to miss.'],
       test: { text: 'Three minutes on three dummies: Corruption on all three, and every Shadow Trance used ' + (held ? 'in time' : 'at once') + '.', targets: 3, fight: { timed: true, seconds: 180 },

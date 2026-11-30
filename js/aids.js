@@ -3,6 +3,8 @@
 //   - the sim's next cast: what the sim's priority list would cast in your place right now, and why.
 // Looks only; the rules are in combat.js (combat.simWould asks the priority list).
 
+import { earlyWindow } from './combat.js';
+
 function byId(id) { return document.getElementById(id); }
 
 // handlers: icon(key) -> picture address, hint(key or null, racial) -> light up that spell on the action bar
@@ -112,6 +114,9 @@ export function createAids(WL, handlers) {
     if (FILLER[a]) return 'nothing else is due: the filler';
     if (/^rule:/.test(a || '')) {                          // one of the build's own rules: its condition is the reason
       const r = character.build.rules && character.build.rules[+a.slice(5)];
+      if (r && !character.build.custom && earlyWindow(WL, character.build, w.key) > 0) {   // a ready build's own (Wrack DS since sim v234)
+        return combat.dotLeft(w.key, w.target) > 0 ? 'it is about to run out and you are free: it will not cut the next channel' : missing;
+      }
       return r && r.when ? 'your rule: ' + WL.condText(r.when, character.build) : 'your rule: always';
     }
     return '';

@@ -379,23 +379,23 @@ export function createPanels(handlers) {
     // DoTs cast over while they still had time left: the ticks that were left are lost.
     const clipped = {};
     (k.clips || []).forEach(function (c) {
-      const id = c.target + ':' + c.key + ':' + c.by, g = clipped[id] || (clipped[id] = { key: c.key, by: c.by, target: c.target, times: 0, ticks: 0, left: 0 });
+      const id = c.target + ':' + c.key + ':' + c.by + (c.wanted ? ':wanted' : ''), g = clipped[id] || (clipped[id] = { key: c.key, by: c.by, target: c.target, wanted: !!c.wanted, times: 0, ticks: 0, left: 0 });
       g.times++; g.ticks += c.ticks; g.left += c.left;
     });
     const clipRows = Object.keys(clipped).map(function (id) {
       const g = clipped[id], row = res.bySpell[(g.target > 1 ? 'x' + g.target + ':' : '') + g.key];
       const perTick = row && row.ticks > 0 ? row.dmg / row.ticks : 0;
       return {
-        cells: [label(g.key) + (d.targets > 1 ? ' on ' + d.dummyName(g.target) : '') + (g.by !== g.key ? ', pushed off by ' + label(g.by) : ', cast again'),
+        cells: [label(g.key) + (d.targets > 1 ? ' on ' + d.dummyName(g.target) : '') + (g.by !== g.key ? ', pushed off by ' + label(g.by) : g.wanted ? ', cast again just before it ran out, as the sim does' : ', cast again'),
                 String(g.times), (g.left / g.times).toFixed(1) + ' s', String(g.ticks), perTick > 0 && g.ticks ? 'about ' + whole(perTick * g.ticks) : '-'],
-        mark: g.by === g.key && g.ticks > 0 ? 'behind' : ''
+        mark: g.by === g.key && g.ticks > 0 && !g.wanted ? 'behind' : ''
       };
     });
     if ((k.clips || []).length || upRows.length) {
       body.appendChild(el('h3', 'DoTs cast over early'));
       if (clipRows.length) {
         body.appendChild(table(['', 'Times', 'Time left (average)', 'Ticks cut off', 'Their damage'], clipRows));
-        body.appendChild(el('p', 'A DoT cast again before it has run out loses the ticks it had left; the new one starts counting afresh. The sim never does it: it starts a cast so that it lands as the old DoT ends, and recasts an instant one when it is gone. "Their damage" is those ticks at this fight\'s average tick - an estimate. Cutting a tick can still be right, before you have to move for example.', 'hint'));
+        body.appendChild(el('p', 'A DoT cast again before it has run out loses the ticks it had left; the new one starts counting afresh. The sim ' + ((k.clips || []).some(function (c) { return c.wanted; }) ? 'does it only where the list of this build renews one just before it runs out (those are not counted as mistakes); else it' : 'never does it: it') + ' starts a cast so that it lands as the old DoT ends, and recasts an instant one when it is gone. "Their damage" is those ticks at this fight\'s average tick - an estimate. Cutting a tick can still be right, before you have to move for example.', 'hint'));
       } else body.appendChild(el('p', 'None: no DoT was cast again while it still had ticks left.', 'hint'));
     }
     body.appendChild(el('p', d.endless

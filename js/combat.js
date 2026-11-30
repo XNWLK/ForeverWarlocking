@@ -283,7 +283,8 @@ export function createCombat(opts) {
     if (!d || !(d.expires > S.t + EPS) || ft < 0) return;
     const every = SPELLS[oldKey].tickEvery;
     res.track.clips.push({ t: ft, key: oldKey, by: by, target: ti, left: d.expires - S.t,
-                           ticks: Math.max(0, d.ticks - Math.floor((S.t - d.applied + EPS) / every)), every: every });
+                           ticks: Math.max(0, d.ticks - Math.floor((S.t - d.applied + EPS) / every)), every: every,
+                           wanted: by === oldKey && d.expires - S.t <= earlyWindow(WL, build, oldKey) + EPS });   // the build's own list renews it this early (Wrack DS, sim v234): no mistake
   }
   // Distances come from the scene; without them (the check script) everything is in range.
   function distanceTo(ti, ctx) { const c = ctx || lastCtx; return c && c.distances && c.distances[ti] != null ? c.distances[ti] : 0; }
@@ -962,9 +963,11 @@ export function createCombat(opts) {
   }
   function racialOk(key, fill) {                                     // the engine's racial rule (no lock: asked, not used)
     const cd = racialOf('cooldown');
-    if (activesOk(key, fill, true)) return !(cd && cd.spPct && ampHold());
-    return !!(cd && cd.hastePct) && !ACT_DOOM;                       // Berserking: still on the pull
+    if (eurekaByFill()) return (fill === undefined ? fillOf(key) : fill) !== false;   // sim v234: before a filler, not at the Doom explosion
+    if (activesOk(key, cd || {}, fill, true)) return !(cd && cd.spPct && ampHold());
+    return !!(cd && cd.hastePct) && !ACT_DOOM && ACT_POL !== 'execute';   // Berserking: still on the pull
   }
+  function eurekaByFill() { return !!EUREKA && racialOf('cooldown') === EUREKA && (ACT_POL === 'doom' || ACT_POL === 'custom'); }
   function eurekaPopOk(key) {                                        // the engine's: Eureka! only before a long direct cast or channel
     const s = SPELLS[key], len = s.kind === 'channel' ? s.duration : castTime(key);
     return (s.kind === 'direct' || s.kind === 'channel') && len >= 1.4;
@@ -1041,7 +1044,23 @@ export function createCombat(opts) {
     revUntil = -1; return REV.fx.proc.pct;
   }
   // fill: the press's popFill (undefined: worked out by fillOf when needed); peek: only asked, the first use stays open.
-  function activesOk(key, fill, peek) {                              // the engine's activesOk ('pull', 'execute', 'doom')
+  // Sim v234 (its round 305): a cooldown (u = { cd, duration }) for which waiting for the Doom explosion would cost more than
+  // a quarter of a use before the expected end of the fight is used earlier, right before the first filler cast.
+  function activesOk(key, u, fill, peek) { return activesOpen(key, fill, peek) || waitLoses(key, u, fill); }
+  function expectedEnd() {                                           // the engine's fight.duration, as a fight time
+    if (check) return cfg.fight.duration;
+    if (timed) return linear;
+    const left = endless ? Infinity : remainingNow();                // on health: the page's guess at the sim's pace
+    return isFinite(left) ? Math.max(0, fightTime(S.t)) + left : endless && opts.endlessSeconds || cfg.fight.duration;
+  }
+  function waitLoses(key, u, fill) {
+    if (!ACT_DOOM || ACT_POL === 'execute' || !(u.cd > 0)) return false;
+    const d = T[1].dots.baneOfDoom, w = u.duration || 1, E = expectedEnd(), now = Math.max(0, fightTime(S.t));
+    function upTime(t) { let s = 0; for (; t < E; t += u.cd) s += Math.min(w, E - t); return s; }
+    const boom = d && d.expires > S.t ? d.expires - S.t : SPELLS.baneOfDoom.duration;
+    return upTime(now) - upTime(now + boom) > w / 4 + EPS && (fill === undefined ? fillOf(key) : fill) !== false;
+  }
+  function activesOpen(key, fill, peek) {                            // the engine's activesOpen ('pull', 'execute', 'doom')
     if (actOpen) return true;
     if (ACT_POL === 'execute') return peek ? executePhase(1) : actOpen = executePhase(1);
     const d = T[1].dots.baneOfDoom;
@@ -1066,11 +1085,12 @@ export function createCombat(opts) {
   function popActives(key) {                                         // right before a damaging cast
     if (!TRK_APL) TRK.forEach(function (x) {
       const pol = TRU[x.slot] || 'cds';
-      const when = pol === 'never' ? false : pol === 'ready' ? true : pol === 'execute' ? executePhase(1) : activesOk(key);
+      const when = pol === 'never' ? false : pol === 'ready' ? true : pol === 'execute' ? executePhase(1) : activesOk(key, x.fx.use);
       if (!when || !ready('tr:' + x.slot) || S.t >= endAt() - EPS) return;
       trUse(x);
     });
-    if (activesOk(key) && SP_POT && ready('cd:' + SP_POT.cdGroup)) {
+    if (!eurekaByFill()) activesOpen(key);                           // the engine asks for the race's cooldown every time: the first use opens it
+    if (SP_POT && activesOk(key, { cd: SP_POT.cd, duration: SP_POT.spPotion.duration }) && ready('cd:' + SP_POT.cdGroup)) {
       S.cds['cd:' + SP_POT.cdGroup] = S.t + SP_POT.cd; S.buffs.spPotion = S.t + SP_POT.spPotion.duration;
       emit({ type: 'used', name: SP_POT.name });
     }
@@ -1824,6 +1844,22 @@ export function actionSpells(build, action) {
   if (rule) { const r = build.rules && build.rules[+rule[1]]; return r && r.spell ? [r.spell] : []; }
   if (group) return [].concat.apply([], ((build.groups || {})[group[1]] || []).filter(function (a) { return !/^group:/.test(a); }).map(function (a) { return actionSpells(build, a); }));
   return [];
+}
+
+// How early (seconds left) the build's own rules renew this DoT on purpose: 0 = never, they wait until it is gone. Since sim
+// v234 Wrack DS renews Bane of Agony with 1 s and Siphon Life with 2 s left when you are free anyway.
+export function earlyWindow(WL, build, key) {
+  let most = 0;
+  function look(c, spell) {
+    if (!c) return;
+    if (c.t === 'dot' && c.spell === spell && (c.op === '<=' || c.op === '<') && c.v > most) most = c.v;
+    if (c.t === 'all' || c.t === 'any') (Array.isArray(c.c) ? c.c : []).forEach(function (x) { look(x, spell); });
+  }
+  (build.rules && build.rotation ? WL.expandGroups(build) : []).forEach(function (a) {
+    const m = /^rule:(\d+)$/.exec(a), r = m && build.rules[+m[1]];
+    if (r && r.spell === key) look(r.when, key);
+  });
+  return most;
 }
 
 // Returns one entry per slot: a spell key, 'racial', or null for an empty slot.

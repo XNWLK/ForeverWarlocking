@@ -1083,7 +1083,7 @@ function newCharacter() {
   const fight = fightOptions();
   combat = createCombat({ WL: WL, build: build, raceKey: raceKey, config: config, dummyHealth: dummyHealth, targets: targets,
                           timedDuration: fight.timed ? fight.seconds : 0, onEvent: onCombatEvent, petMeleeRange: petMeleeRange(config, build.pet),
-                          endless: !!fight.endless, endlessPct: fight.endless === 'execute' ? (config.fight.executePct > 20 ? 20 : config.fight.executePct / 2) : 100,   // infinite health; "in execute range" = standing at 20%
+                          endless: !!fight.endless, endlessSeconds: ENDLESS_SIM, endlessPct: fight.endless === 'execute' ? (config.fight.executePct > 20 ? 20 : config.fight.executePct / 2) : 100,   // infinite health; "in execute range" = standing at 20%
                           healths: challenge && challenge.healths, absent: challenge && challenge.absent,   // a scripted fight with adds
                           seed: challenge && challenge.seeded ? challenge.seed : undefined,   // a seeded fight rolls the same dice every time
                           boss: !!bossId, healthCurve: bossId ? challenge.curve : null, immune: bossId ? challenge.immune : null });

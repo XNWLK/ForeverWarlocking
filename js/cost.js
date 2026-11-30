@@ -78,7 +78,7 @@ export function costs(d) {
   // DoTs cast again while they still had ticks left.
   const cut = {};
   (k.clips || []).forEach(function (c) {
-    if (c.by !== c.key || !(c.ticks > 0)) return;
+    if (c.by !== c.key || !(c.ticks > 0) || c.wanted) return;   // wanted: the build's own list renews it that early
     const g = cut[c.key] || (cut[c.key] = { times: 0, ticks: 0 });
     g.times++; g.ticks += c.ticks;
   });

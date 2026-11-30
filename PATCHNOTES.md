@@ -5,6 +5,21 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-11-30
+- Cooldowns, as in the Warlock SIM: in a build with Bane of Doom, a cooldown that would lose more than a quarter of a use
+  by waiting for Doom's explosion is used earlier, right before your first filler. This goes for the Spellblasting potion
+  and a use trinket that go with your cooldowns, and for the hint of your race's cooldown.
+- The hint for Eureka! (Gnome) now comes before a filler, no longer at Doom's explosion.
+- Wrack DS is 34/11/6 and has a new priority list: a Shadow Trance is used right away when you are free (a running Wrack
+  is cut for it only with 6 seconds left), and when you are free anyway, Bane of Agony is renewed with 1 second or less
+  left and Siphon Life with 2 or less. The hint and the lessons say so, and the review and the mistake callouts do not
+  count those early renewals as mistakes.
+- Gear from the Warlock SIM: Headmaster's Charge gives its +20 Intellect from before the pull; Incinerate DS wears it too;
+  Max Pre-BiS has a few new pieces.
+- From the Warlock SIM: your race's Intellect counts for your crit, and for a Gnome Fel Vitality and Expansive Mind
+  multiply. The build list's numbers are the sim's new ones (Wrack DS 959, Fire Demo 933, Shadow Demo 925, Incinerate
+  Pandemic 893, Incinerate DS 879).
+
 ### 2026-11-28
 - The sim you are compared with now reacts like a player around channels, as in the Warlock SIM: it waits 0.15 seconds
   after a channel that ran to its end, and before it cuts one short for a more important spell. Wrack DS is 945 in the

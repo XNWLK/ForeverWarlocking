@@ -89,7 +89,9 @@ for (const scene of SCENES) {
           cfg.gearMode = null;
           cfg.gearBuilder = { on: true, slots: { mainHand: { id: 13937 } }, enchants: { mainHand: { id: 8217 } }, manual: {} };
         }
-        if (scene.precast) cfg.fight.precast = scene.precast;
+        // The game's timed fight (precast scenes) expects its own end; the check's clock reads fight.duration (180 s), as the
+        // engine does (sim v234: a cooldown that would lose by waiting for Doom).
+        if (scene.precast) { cfg.fight.precast = scene.precast; cfg.fight.duration = DURATION; }
         const sim = WL.simulateOnce(build, raceKey, cfg, { seed: seed, duration: DURATION, log: true });
         // The spell this build really precasts (null: it cannot, and the engine starts as usual).
         const pre = scene.precast ? WL.precastOf(build, cfg, WL.buildSpellTable(build, WL.computeStats(build, raceKey, cfg), cfg)) : null;
