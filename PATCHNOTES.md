@@ -5,6 +5,15 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-01
+- Wrack DS is 35/11/5 again, as in the Warlock SIM: a point moves from Cataclysm back to Improved Corruption, so
+  Corruption is instant again.
+- Rune Band of Wizardry is now the first ring in the Realistic Pre-BiS gear of Shadow Demo, Fire Demo, Incinerate Pandemic
+  and Incinerate DS, next to Channeler's Ring.
+- The Warlock SIM's fights run several times faster, with the same results, so your "Sim average" comes sooner.
+- The build list's numbers are the sim's new ones (Wrack DS 957, Fire Demo 937, Shadow Demo 929, Incinerate Pandemic 895,
+  Incinerate DS 884).
+
 ### 2026-11-30
 - Cooldowns, as in the Warlock SIM: in a build with Bane of Doom, a cooldown that would lose more than a quarter of a use
   by waiting for Doom's explosion is used earlier, right before your first filler. This goes for the Spellblasting potion
