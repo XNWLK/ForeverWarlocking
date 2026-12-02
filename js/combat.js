@@ -658,7 +658,9 @@ export function createCombat(opts) {
     if (!debuff(ti, 'brand') || !(t.brandCharges > 0)) return;
     t.brandCharges--;
     const db = cfg.demonicBrand, school = petSchool();
-    const amount = ((db.baseMin + db.baseMax) / 2 + db.shadowSpCoef * (warlockSpNow() + (stats.schoolSp.shadow || 0))) * petMult(school) * petResRoll(petRes(school, 'brand', ti));
+    // Sim v237 (its round 314): Blood Fury raises the Shadow-only spell power in it too (was: only the generic part).
+    const bsp = (stats.sp + (stats.schoolSp.shadow || 0) + potSp()) * (buff('bloodFury') ? 1 + racialOf('cooldown').spPct / 100 : 1);
+    const amount = ((db.baseMin + db.baseMax) / 2 + db.shadowSpCoef * bsp) * petMult(school) * petResRoll(petRes(school, 'brand', ti));
     row(rowKey(ti, 'pet:brand')).casts++;
     deal('pet:brand', amount, false, false, ti, { pet: true, school: school });
   }
@@ -976,7 +978,8 @@ export function createCombat(opts) {
   // the hint shows it)? fill: the press's popFill when known.
   function racialDue(key, fill) {
     const cd = racialOf('cooldown');
-    if (!cd || !ready('racial') || !table[key] || key === 'lifeTap' || key === 'baneOfHavoc' || SPELLS[key].kind === 'utility') return false;
+    if (!cd || !ready('racial') || key === 'baneOfHavoc' || !(table[key] || key === 'lifeTap')) return false;
+    if (key === 'lifeTap' || SPELLS[key].kind === 'utility') return boomDue() && (cd !== EUREKA || eurekaPopOk(key)) && racialOk(key, false);   // sim v237: popForBoom
     if (cd === EUREKA && !eurekaPopOk(key)) return false;
     let mana = S.mana, health = S.health;                            // after the mana items the press would use (useManaItems)
     MANA_ITEMS.forEach(function (c) {
@@ -1082,15 +1085,26 @@ export function createCombat(opts) {
     if (cd && cd.costRedPct && (buff('eureka') || ready('racial'))) c *= 1 - cd.costRedPct / 100;
     return c;
   }
-  function popActives(key) {                                         // right before a damaging cast
+  // Sim v237 (its round 316): under 'doom', when the first Bane of Doom explodes within the global cooldown of a Life Tap or a
+  // curse (where nothing was popped: only before damaging casts), the cooldowns go right before that Life Tap / curse (not a
+  // filler: Eureka! waits for one).
+  function boomDue() {
+    if (ACT_POL !== 'doom' || actOpen) return false;
+    const d = T[1].dots.baneOfDoom;
+    if (!d || d.expires <= S.t + EPS) return false;
+    const toBoom = d.expires - S.t;
+    return !(toBoom > remainingNow()) && toBoom <= gcd() + EPS;
+  }
+  function popForBoom(key) { if (boomDue()) popActives(key, false); }
+  function popActives(key, fill) {                                   // right before a damaging cast (fill: the press's popFill, if known)
     if (!TRK_APL) TRK.forEach(function (x) {
       const pol = TRU[x.slot] || 'cds';
-      const when = pol === 'never' ? false : pol === 'ready' ? true : pol === 'execute' ? executePhase(1) : activesOk(key, x.fx.use);
+      const when = pol === 'never' ? false : pol === 'ready' ? true : pol === 'execute' ? executePhase(1) : activesOk(key, x.fx.use, fill);
       if (!when || !ready('tr:' + x.slot) || S.t >= endAt() - EPS) return;
       trUse(x);
     });
-    if (!eurekaByFill()) activesOpen(key);                           // the engine asks for the race's cooldown every time: the first use opens it
-    if (SP_POT && activesOk(key, { cd: SP_POT.cd, duration: SP_POT.spPotion.duration }) && ready('cd:' + SP_POT.cdGroup)) {
+    if (!eurekaByFill()) activesOpen(key, fill);                     // the engine asks for the race's cooldown every time: the first use opens it
+    if (SP_POT && activesOk(key, { cd: SP_POT.cd, duration: SP_POT.spPotion.duration }, fill) && ready('cd:' + SP_POT.cdGroup)) {
       S.cds['cd:' + SP_POT.cdGroup] = S.t + SP_POT.cd; S.buffs.spPotion = S.t + SP_POT.spPotion.duration;
       emit({ type: 'used', name: SP_POT.name });
     }
@@ -1208,6 +1222,7 @@ export function createCombat(opts) {
     if (key !== 'baneOfHavoc' && !precast) aplWalk(null);        // the engine's walk ("Activate trinket"); after a precast: the next press
     const why = blocked(key, ctx);
     if ((!why || why === 'mana') && !precast && key !== 'lifeTap' && key !== 'baneOfHavoc' && SPELLS[key].kind !== 'utility' && S.mana >= discountedCost(key)) popActives(key);
+    if (!why && !precast && (key === 'lifeTap' || (key !== 'baneOfHavoc' && SPELLS[key].kind === 'utility'))) popForBoom(key);   // sim v237
     if (why) return fail(key, why);
     if (key === 'baneOfHavoc') { if (S.channel) interrupt('clipped'); return castHavoc(ctx); }   // a cast like the others: it cuts a channel
     // Any channel cuts the one running, Wrack over Wrack too (sim v176, Xn): the new one runs its own 6 ticks, the old
@@ -1732,14 +1747,15 @@ export function createCombat(opts) {
     }
     if (walk) return found;
     const tap = { key: 'lifeTap', target: boss, action: found ? found.action : null, racial: false, why: found ? 'mana' : 'moving', need: found ? found.key : null };
+    if (racialDue('lifeTap', false)) tap.racial = true;   // sim v237: Doom explodes within the tap's global cooldown
     if (!found) return made && cfg.fight.lifeTapWhileMoving && mana < stats.maxMana - EPS && canTap() ? tap : null;
-    if (found.key === 'lifeTap') return found;
+    if (found.key === 'lifeTap') { found.racial = tap.racial; return found; }
     if (mana < effectiveCost(found.key) - 1e-6) return stats.maxMana < effectiveCost(found.key) || !canTap() ? null : tap;   // no health for the tap: it waits for a heal
     // The race's cooldown by the engine's rule (sim v212, its round 248: without Bane of Doom after the opener, Blood Fury
     // also after an Amplify Curse Bane's strongest ticks begin; Eureka! only before a long direct cast or channel).
     const fa = WL.actionOf(found.action, build), rc = racialOf('cooldown');
-    found.racial = !!rc && view.ready('racial') && SPELLS[found.key].kind !== 'utility' && (rc !== EUREKA || eurekaPopOk(found.key)) &&
-      racialOk(found.key, ACT_HASFILL ? !!(fa && (fa.filler || fa.preFiller)) : null);
+    found.racial = SPELLS[found.key].kind === 'utility' ? racialDue(found.key, false)   // sim v237: a curse in Doom's explosion
+      : !!rc && view.ready('racial') && (rc !== EUREKA || eurekaPopOk(found.key)) && racialOk(found.key, ACT_HASFILL ? !!(fa && (fa.filler || fa.preFiller)) : null);
     // Amplify Curse as a button: press it before the Bane of Agony (the sim uses it on every one while it is ready).
     found.amplify = AMP_BTN && found.key === 'baneOfAgony' && !!tv('amplifyCurse') && view.ready('amplifyCurse') && !view.buff('amplifyCurse');
     return found;

@@ -23,6 +23,7 @@ importScripts.apply(null, files.map(function (f) { return '../vendor/warlock-sim
 self.onmessage = function (e) {
   var job = e.data, WL = self.WL, cfg = job.config, result = null, seconds;
   cfg.fight.durationVarPct = 0;
+  cfg.fight.durationVarSec = 0;                            // sim v237: the length varies by seconds by default (±5 s); here it is exact
   cfg.fight.targets = job.targets || 1;
   cfg.fight.multiDot = cfg.fight.targets > 1;
   cfg.fight.precast = job.precast || '';                   // the spell you opened the fight with before it began, if any

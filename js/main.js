@@ -246,7 +246,7 @@ function buildConfig() {
       // the fight, and the sim average then gets the same precast (askSimAverage).
       codePrecast = cfg.fight.precast ? (WL.SPELLS[cfg.fight.precast] || {}).name || cfg.fight.precast : '';
       cfg.fight.precast = base.precast || '';
-      ['duration', 'durationVarPct', 'iterations', 'weightIterations', 'seed', 'targets', 'multiDot', 'moveEvery', 'moveDuration',
+      ['duration', 'durationVarPct', 'durationVarMode', 'durationVarSec', 'iterations', 'weightIterations', 'seed', 'targets', 'multiDot', 'moveEvery', 'moveDuration',
        'hitEvery', 'latencyMs', 'travelMs', 'lifeTapWhileMoving'].forEach(function (k) { cfg.fight[k] = base[k]; });
     } catch (e) { /* a code that no longer decodes is ignored */ }
   }

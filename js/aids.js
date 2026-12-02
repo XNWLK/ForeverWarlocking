@@ -83,7 +83,10 @@ export function createAids(WL, handlers) {
     if (w.why === 'mana') return 'not enough mana for ' + name(w.need);
     if (w.why === 'moving') return 'you have to move anyway, and mana is not full';
     const a = w.action, missing = 'it is not on ' + there;
-    if (a === 'curseOfElements' || a === 'baneOfAgony') return a === 'baneOfAgony' ? 'no Bane is on ' + there : missing;
+    if (a === 'curseOfElements') {                         // sim v237: renewed with 3 s or less left, first in every build
+      return combat.debuff(w.target, 'coe') ? 'it is about to run out, and the whole raid needs it' : missing;
+    }
+    if (a === 'baneOfAgony') return 'no Bane is on ' + there;
     if (a === 'bane') return w.key === 'baneOfDoom' ? 'it is ready and the fight lasts long enough for it' : 'no Bane is on ' + there;
     if (a === 'corruption' || a === 'siphonLife' || a === 'immolate' || a === 'multiDot') {
       return combat.dotLeft(w.key, w.target) > 0 ? 'it is about to run out: the cast lands as the old one ends' : missing;

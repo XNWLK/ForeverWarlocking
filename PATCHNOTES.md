@@ -5,6 +5,17 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-02
+- The game patch of 1 December, as in the Warlock SIM: every point of Stamina gives 15 health (was 10), and your demon
+  crits with your own spell crit.
+- Curse of the Elements is now first in every build, because the whole raid needs it. It is renewed when it has 3
+  seconds or less left, and the sim's next-cast hint says so.
+- Cooldowns, as in the Warlock SIM: when Bane of Doom will explode during the next global cooldown, Blood Fury, Berserking
+  and the Spellblasting potion are used before a Life Tap or a curse too, so they catch the explosion.
+- Blood Fury now raises Demonic Brand's damage by its full spell power bonus.
+- The build list's numbers are the sim's new ones (Wrack DS 956, Fire Demo 940, Shadow Demo 931, Incinerate Pandemic 904,
+  Incinerate DS 884).
+
 ### 2026-12-01
 - Wrack DS is 35/11/5 again, as in the Warlock SIM: a point moves from Cataclysm back to Improved Corruption, so
   Corruption is instant again.

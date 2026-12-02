@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "34adceb",
-    "subject":  "v236: Rune Band of Wizardry in four Realistic lists",
+    "commit":  "e40c76c",
+    "subject":  "v237: patch of 1 December 2026 (Stamina, demon crit), Curse of the Elements first, +-5 s fights, Amplify Curse visible",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-01 02:27",
+    "synced":  "2026-12-02 20:24",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
