@@ -14,6 +14,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   their damage (the sim's leech setting; full by default).
 - Cerebral Cortex Compound now adds its Intellect on top of everything, and an imported settings code can bring Gizzard
   Gum, Lung Juice Cocktail or a Rumsey Rum.
+- Max Pre-BiS now also brings Rumsey Rum Black Label (+15 Stamina) and Cerebral Cortex Compound (+25 Intellect), like
+  the Warlock SIM's Max preset. Realistic Pre-BiS is unchanged.
 
 ### 2026-12-02
 - The game patch of 1 December, as in the Warlock SIM: every point of Stamina gives 15 health (was 10), and your demon

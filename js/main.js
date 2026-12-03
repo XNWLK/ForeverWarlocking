@@ -229,6 +229,8 @@ let prevCast = null, castStopped = false, humming = false, bannerKind = '';
 let keyCodes = ACTION_CODES.slice();
 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
+// The consumables Max Pre-BiS adds to the page's defaults (buildConfig): +15 Stamina and +25 Intellect, on top of everything.
+const MAX_EXTRA = ['rumseyRumBlackLabel', 'cerebralCortex'];
 
 // The settings of the fight: the DPS sim page's defaults (since its v181: each build in its own Pre-BiS gear - here
 // Realistic or Max, as chosen in the bar on the right -, ideal
@@ -255,6 +257,10 @@ function buildConfig() {
   // (gearMode null after WL.applySettings: the sim's Custom gear) keeps it, and the choice is not in use.
   gearCustom = !(cfg.gearMode === 'preBis' || cfg.gearMode === 'maxBis');
   if (!gearCustom) cfg.gearMode = gearPreset();
+  // Max Pre-BiS also brings the best Rumsey Rum and Cerebral Cortex Compound (Xn, 2026-12-03: "yes" to having the sim's
+  // Max preset rum and Cortex on the game's Max button too; the sim's v238 added them to its Max buffs). Only without a
+  // settings code: a code's own consumables are kept as they are. The sim average gets the same (a copy of this config).
+  if (!code && cfg.gearMode === 'maxBis') MAX_EXTRA.forEach(function (k) { if (cfg.consumables[k]) cfg.consumables[k].on = true; });
   Object.keys(cfg.consumables).forEach(function (k) {
     const c = cfg.consumables[k];
     if (c.on && c.explosive) { c.on = false; leftOut.push(c.name); }

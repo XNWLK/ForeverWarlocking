@@ -214,7 +214,8 @@ export function createExtras(WL, handlers) {
     if (config && (config.gearMode === 'preBis' || config.gearMode === 'maxBis')) {   // the gear choice (item names are not in the copy)
       sheetBody.appendChild(el('h3', 'Your gear'));
       sheetBody.appendChild(el('p', config.gearMode === 'maxBis'
-        ? 'This build wears its own Max Pre-BiS gear from the Warlock SIM: the best Phase 1 items for it, whatever reputation or gold they take, with their enchants. The numbers above already hold it.'
+        ? 'This build wears its own Max Pre-BiS gear from the Warlock SIM: the best Phase 1 items for it, whatever reputation or gold they take, with their enchants.' + (config.consumables && config.consumables.cerebralCortex && config.consumables.cerebralCortex.on && config.consumables.rumseyRumBlackLabel && config.consumables.rumseyRumBlackLabel.on
+          ? ' It also brings Rumsey Rum Black Label (+15 Stamina) and Cerebral Cortex Compound (+25 Intellect).' : '') + ' The numbers above already hold it.'
         : 'This build wears its own Realistic Pre-BiS gear from the Warlock SIM: blue Phase 1 items within reach, with their enchants. The numbers above already hold it.', 'hint'));
       sheetBody.appendChild(el('p', 'Realistic or Max Pre-BiS: the gear choice under Your character in the bar on the right.', 'hint'));
       return;
