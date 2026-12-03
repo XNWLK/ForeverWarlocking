@@ -45,7 +45,11 @@ const SCENES = [
   // two scenes put it on the weapon (own gear, not a list) so its rules stay checked: direct hits and channel ticks, and
   // Hellfire's area ticks (one roll per tick, sim v214). Plain and page bases only (the max base would be the same).
   { name: 'Revelation', targets: 1, seeds: [21], revelation: true, bases: ['plain', 'page'] },
-  { name: 'Revelation, 2 targets, Hellfire', targets: 2, seeds: [22], filler: 'hellfire', revelation: true, bases: ['plain', 'page'] }
+  { name: 'Revelation, 2 targets, Hellfire', targets: 2, seeds: [22], filler: 'hellfire', revelation: true, bases: ['plain', 'page'] },
+  // Sim v238: spell ranks per build (build.ranks; the ready builds use "Highest", an imported build code can pick others),
+  // with a Nightfall rank of Shadow Bolt below its filler rank (table.shadowBolt.nf: the bolt cast under Shadow Trance).
+  { name: 'lower spell ranks, Nightfall rank 5', targets: 1, seeds: [23], bases: ['plain', 'page'],
+    ranks: { shadowBolt: 7, nightfall: 5, corruption: 5, immolate: 6, searingPain: 5, baneOfAgony: 5, siphonLife: 3, incinerate: 2, conflagrate: 5, soulFire: 1 } }
 ];
 const ctx = { moving: false, petDistance: 0 };
 let fights = 0, failures = 0;
@@ -54,6 +58,13 @@ function withFiller(build, filler) {
   if (!filler) return build;
   const copy = JSON.parse(JSON.stringify(build));
   copy.rotation[copy.rotation.length - 1] = filler;       // the last action of every ready build is its filler
+  return copy;
+}
+
+function withRanks(build, ranks) {
+  if (!ranks) return build;
+  const copy = JSON.parse(JSON.stringify(build));
+  copy.ranks = ranks;
   return copy;
 }
 
@@ -75,7 +86,7 @@ for (const scene of SCENES) {
   if (scene.bases && scene.bases.indexOf(base.name) < 0) continue;
   for (const ready of WL.BUILDS) {
     if (scene.pet && !ready.pet) continue;                // a demon swap: only builds that keep a demon
-    const build = withPet(withFiller(ready, scene.filler), scene.pet);
+    const build = withRanks(withPet(withFiller(ready, scene.filler), scene.pet), scene.ranks);
     for (const raceKey of WL.RACE_KEYS) {
       for (const seed of scene.seeds) {
         const cfg = base.make();

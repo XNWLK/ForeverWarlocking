@@ -5,6 +5,16 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-03
+- Health regenerates during a fight, as in the Warlock SIM: every 2.02 seconds you get the health per 5 seconds of your
+  items, and a Troll also a share of Regeneration.
+- An imported build can cast its spells at lower ranks, and Shadow Bolt under Shadow Trance at its own rank, as the
+  Warlock SIM's spell ranks allow. The ready builds still use the highest rank.
+- An imported settings code can make Drain Life, Siphon Life, Death Coil and Touch of the Grave heal you for less than
+  their damage (the sim's leech setting; full by default).
+- Cerebral Cortex Compound now adds its Intellect on top of everything, and an imported settings code can bring Gizzard
+  Gum, Lung Juice Cocktail or a Rumsey Rum.
+
 ### 2026-12-02
 - The game patch of 1 December, as in the Warlock SIM: every point of Stamina gives 15 health (was 10), and your demon
   crits with your own spell crit.

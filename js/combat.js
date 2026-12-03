@@ -72,7 +72,7 @@ export function createCombat(opts) {
   const cfg = WL.cfgFor ? WL.cfgFor(build, opts.config) : opts.config;
   const stats = WL.computeStats(build, raceKey, cfg);
   const table = WL.buildSpellTable(build, stats, cfg);
-  const SPELLS = WL.spellsFor(cfg);
+  const SPELLS = WL.spellsFor(cfg, build);              // sim v238: with the build's own spell ranks (build.ranks)
   const race = WL.RACES[raceKey], cb = cfg.combat, isSB = WL.isShadowBolt;
   const emit = opts.onEvent || function () {};
   const check = !!opts.linearDuration, timed = !check && !!opts.timedDuration;
@@ -123,6 +123,11 @@ export function createCombat(opts) {
   // kill you. Hits you are made to take (config.fight.hitEvery) only push casts back, as before.
   const HEAL = cfg.fight.healAmount > 0 && cfg.fight.healEvery > 0 ? { amt: cfg.fight.healAmount, every: cfg.fight.healEvery } : null;
   const TAP_HP = SPELLS.lifeTap.healthCost || 0;
+  // Sim v238 (its round 318): a leech heals what it deals x fight.leechFactor (1 by default), and health regenerates in
+  // combat: a tick every combat.healthRegen.tickS (2.02 s) from the pull, HP5 of worn items and a Troll's share
+  // (WL.healthRegenTick). Ticks between two moments add up when time reaches them (regenTo, from advance).
+  const LEECH_F = isFinite(cfg.fight.leechFactor) && cfg.fight.leechFactor >= 0 ? +cfg.fight.leechFactor : 1;
+  const RGN = WL.healthRegenTick ? WL.healthRegenTick(cfg, raceKey, stats) : null;
   // Demonic Sacrifice of a Voidwalker (mana) or a Felhunter (health): a share of your maximum every few seconds.
   const SAC = cfg.demonicSacrifice && stats.sacrificeActive && (build.sacrifice === 'voidwalker' || build.sacrifice === 'felhunter') ? cfg.demonicSacrifice : null;
   const FSR = cb.fsrSeconds > 0 ? cb.fsrSeconds : 0, SPI_REGEN = FSR ? (cb.spiritRegenBase + cb.spiritRegenPerSpi * stats.spi) / 2 : 0;
@@ -173,7 +178,7 @@ export function createCombat(opts) {
           vuln: WL.makeRng(seed0 ^ 0x27D4EB2F), jow: WL.makeRng(seed0 ^ 0x3C6EF372),
           pet: WL.makeRng(seed0 ^ 0x165667B1), push: WL.makeRng(seed0 ^ 0x61C88647) };
     S = {
-      seed: seed0, t: 0, mana: stats.maxMana, health: stats.maxHealth, minHealth: stats.maxHealth,
+      seed: seed0, t: 0, mana: stats.maxMana, health: stats.maxHealth, minHealth: stats.maxHealth, rgnN: 0,
       shards: Infinity,                                   // Soul Shards never run out (Xn, 2026-10-07)
       gcdStart: 0, gcdReady: 0, cast: null, channel: null, ampUp: false,   // ampUp: Amplify Curse used and waiting for a Bane of Agony that lands
       wrackOn: 0,                                         // the target Wrack speeds DoTs up on (0 = none)
@@ -220,8 +225,11 @@ export function createCombat(opts) {
     return c / hasteFactor();
   }
   function gcd() { return Math.max(cb.minGcd, cb.gcd / hasteFactor()); }
+  // Sim v238: the table entry a cast of `key` started now uses - the Nightfall rank's for a Shadow Bolt under Shadow
+  // Trance (when the build picked another rank for it, table.shadowBolt.nf), else the spell's own.
+  function ent(key) { const e = table[key]; return e.nf !== undefined && buff('shadowTrance') ? e.nf : e; }
   function effectiveCost(key) {
-    let c = table[key].cost;
+    let c = ent(key).cost;
     if (eurekaAt(key, finishesAt(key))) c *= 1 - EUREKA.costRedPct / 100;   // Eureka!: when the spell will finish inside it
     return c;
   }
@@ -382,7 +390,7 @@ export function createCombat(opts) {
     hurt(ti, amount);
     if (key.indexOf('pet:') !== 0) {                       // Drain Life, Siphon Life, Death Coil, Touch of the Grave: what they deal comes back as health
       const share = key === 'touchOfTheGrave' ? 1 : (SPELLS[key] && SPELLS[key].leech) || 0;
-      if (share) gainHealth(amount * share);
+      if (share) gainHealth(amount * share * LEECH_F);   // sim v238: x the target's leech factor
     }
     emit(Object.assign({ type: isTick ? 'tick' : 'hit', key: key, target: ti, amount: amount, crit: crit, school: SPELLS[key] ? SPELLS[key].school : 'shadow' }, extra));
     // Bane of Havoc: a share of what you (not the pet) do to the other targets is also done to the one it sits on.
@@ -529,8 +537,10 @@ export function createCombat(opts) {
 
   // A finished or instant cast arrives at its target. Returns true when it hit.
   // rev: this cast took Revelation when it completed (revTake; sim v209, its round 243).
-  function land(key, castMult, ti, eureka, rev) {   // eureka: the cast finished inside Eureka!
-    const s = SPELLS[key], e = table[key], r = row(rowKey(ti, key)), t = T[ti];
+  function land(key, castMult, ti, eureka, rev, nf) {   // eureka: the cast finished inside Eureka!; nf: at the build's Nightfall rank (sim v238)
+    let s = SPELLS[key], e = table[key];
+    if (nf && e.nf !== undefined) { e = e.nf; s = e.spell; }
+    const r = row(rowKey(ti, key)), t = T[ti];
     if (R.hit() * 100 >= hitNow()) { r.misses++; emit({ type: 'miss', key: key, target: ti }); return false; }   // + a hit trinket (the engine's missRoll)
     if (binResisted(key, ti)) { r.misses++; r.resisted = (r.resisted || 0) + 1; emit({ type: 'miss', key: key, target: ti, resisted: true }); return false; }   // sim v205
     r.landed++;
@@ -831,11 +841,12 @@ export function createCombat(opts) {
       push({ t: S.t + castT, o: 1, type: 'castEnd', inst: id });
     } else {
       const price = effectiveCost(key);                    // before Shadow Trance is used up: it makes the cast instant (Eureka! asks when it finishes)
+      const nfc = trance && e.nf !== undefined;           // sim v238: cast at the build's Nightfall rank
       if (trance) delete S.buffs.shadowTrance;
       if (e.cd) S.cds[key] = S.t + e.cd;
       const spent = commit(key, undefined, price);
       const rvt = REV ? revTake(key) : false;              // sim v209: an instant takes Revelation when cast
-      land(key, spent.castMult, ti, eurekaAt(key, S.t), rvt);
+      land(key, spent.castMult, ti, eurekaAt(key, S.t), rvt, nfc);
     }
     S.decideSeq = order++;
   }
@@ -1081,7 +1092,7 @@ export function createCombat(opts) {
     return peek ? open : actOpen = open;
   }
   function discountedCost(key) {                                     // the price if Eureka! were popped now
-    const cd = racialOf('cooldown'); let c = table[key].cost;
+    const cd = racialOf('cooldown'); let c = ent(key).cost;
     if (cd && cd.costRedPct && (buff('eureka') || ready('racial'))) c *= 1 - cd.costRedPct / 100;
     return c;
   }
@@ -1263,8 +1274,17 @@ export function createCombat(opts) {
   }
 
   // ---------- time ----------
-  function advance(to) {
+  function regenTo(to) {
+    if (S.over || (!check && S.fightStart === null)) return;
+    const ft = fightTime(to), lim = linear ? Math.min(ft, linear) : ft;
+    const n = Math.floor((lim + EPS) / RGN.tick) - S.rgnN;
+    if (n > 0) { S.rgnN += n; const got = gainHealth(n * RGN.amt); if (!check && S.fightStart !== null) res.track.regen = (res.track.regen || 0) + got; }
+  }
+  // noRgn: the check's last step to the end of the fight. The engine credits regeneration ticks only when an event
+  // comes (its updateTime), so ticks after the last one before the end never count there.
+  function advance(to, noRgn) {
     if (to <= S.t) return;
+    if (RGN && !noRgn) regenTo(to);                      // sim v238: health regeneration ticks
     const from = S.t, span = to - from, fighting = S.fightStart !== null && !S.over && !check;
     if (fighting) {                                      // the record for the review
       const k = res.track;
@@ -1489,7 +1509,7 @@ export function createCombat(opts) {
       } else break;
     }
     if (!S.over && timed && now >= endAt() - EPS) { advance(endAt()); timeUp(); return; }
-    advance(check ? Math.min(now, linear) : now);
+    advance(check ? Math.min(now, linear) : now, check && now >= linear - EPS);
     if (!S.over && ((ctx && ctx.moving) || forcedMove()) && (S.cast || S.channel)) interrupt('moving');
   }
 
@@ -1555,7 +1575,7 @@ export function createCombat(opts) {
     if (!walk) MANA_ITEMS.forEach(function (c) { if (itemReady(c) && stats.maxMana - mana >= itemAmt(c) && !(c.healthCost && S.health <= Math.round(c.healthCost * selfTakenMult()))) mana = Math.min(stats.maxMana, mana + itemAmt(c)); });
 
     const view = {
-      t: at - off, remaining: remaining == null ? Infinity : remaining, cfg: cfg, build: build,
+      t: at - off, remaining: remaining == null ? Infinity : remaining, cfg: cfg, build: build, spells: SPELLS,   // spells: sim v238 (the build's ranks)
       mana: mana, maxMana: stats.maxMana, shards: shards, cds: shift(S.cds), buffs: shift(buffs),
       targetHpPct: T[boss].hpPct, brandCharges: T[boss].brandCharges,
       multiTargets: standing.length, havocTarget: havoc ? standing.indexOf(havoc) + 1 : wantsHavoc ? 2 : 0, nextTarget: 0, actionIndex: 0,
@@ -1593,7 +1613,8 @@ export function createCombat(opts) {
       const s = SPELLS[k];
       if (!s.selfDamage) return true;
       const from = Math.max(ft, 0), until = from + s.duration;
-      const heals = HEAL ? HEAL.amt * (Math.floor((until + EPS) / HEAL.every) - Math.floor((from + EPS) / HEAL.every)) : 0;
+      const heals = (HEAL ? HEAL.amt * (Math.floor((until + EPS) / HEAL.every) - Math.floor((from + EPS) / HEAL.every)) : 0) +
+        (RGN ? RGN.amt * Math.max(0, Math.floor(((linear ? Math.min(until, linear) : until) + EPS) / RGN.tick) - Math.floor((from + EPS) / RGN.tick)) : 0);   // sim v238
       return S.health + heals > selfTick(k) * table[k].ticks;
     }
     const list = WL.effectiveRotation(build, { fight: { multiDot: standing.length > 1, targets: standing.length } });
@@ -1613,8 +1634,11 @@ export function createCombat(opts) {
     function expCrit(critPct, critMult) { return 1 + Math.max(0, Math.min(100, critPct)) / 100 * (critMult - 1); }
     function hitChance() { return Math.min(100, stats.hitPct) / 100; }
     function occupies(k) { return SPELLS[k].kind === 'channel' ? SPELLS[k].duration : Math.max(castTime(k), gcd()); }
-    function expCast(k, ti, noImmolate) {
-      const s = SPELLS[k], e = table[k];
+    // nf (sim v238): true / false = the Shadow Bolt at the build's Nightfall rank / its own rank; not given = the one a cast
+    // now would be (the Nightfall rank while Shadow Trance is up).
+    function expCast(k, ti, noImmolate, nf) {
+      let s = SPELLS[k], e = table[k];
+      if (e.nf !== undefined && (nf === undefined ? view.buff('shadowTrance') : nf)) { e = e.nf; s = e.spell; }
       let amt;
       if (s.aoe) {
         let sum = 0;
@@ -1698,8 +1722,9 @@ export function createCombat(opts) {
       if (WL.NIGHTFALL_SPELLS.indexOf(key) >= 0 && tv('nightfall') && sbKey) {
         let procTicks = 0;
         for (let j = 1; j <= nTicks; j++) if (times[j - 1] <= fin - g + EPS) procTicks++;
-        const sbNow = expCast(sbKey, 0), sbCast = table[sbKey].cast / hasteFactor();
-        value += hit * procTicks * tv('nightfall', 'procPct') / 100 * Math.max(0, sbNow - g * (sbKey === f ? sbNow / Math.max(sbCast, g) : fRate));
+        const sbNow = expCast(sbKey, 0, false, true), sbCast = table[sbKey].cast / hasteFactor();   // sim v238: the proc bolt at the Nightfall rank,
+        const sbFill = table[sbKey].nf !== undefined ? expCast(sbKey, 0, false, false) : sbNow;     // the filler bolt it replaces at its own
+        value += hit * procTicks * tv('nightfall', 'procPct') / 100 * Math.max(0, sbNow - g * (sbKey === f ? sbFill / Math.max(sbCast, g) : fRate));
       }
       if (f && SPELLS[f].drain && tv('soulSiphon') && ti <= 1 && WL.SOUL_SIPHON_EFFECTS.indexOf(key) >= 0) {
         let others = 0;
