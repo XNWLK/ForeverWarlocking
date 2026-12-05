@@ -78,6 +78,7 @@ button.wide { display: block; width: 100%; margin-top: 8px; }
 #links button.discord:hover { background: #4752c4; border-color: #4752c4; }
 #links button.twitch:hover { background: #6420c9; border-color: #6420c9; }
 #links button.twitch svg, #links button.discord svg { display: block; width: 14px; height: 14px; margin: 1px 0; }
+#links button.discord.named { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px 4px 5px; }   /* the Classic Warlock Discord: the Discord mark and its name, so it is not taken for Xn's */
 #links .logo { display: block; width: 30px; height: 30px; border-radius: 7px; margin: -4px 4px -4px -3px; }   /* the logo stands for this page */
 #challengeBar { position: absolute; left: 14px; top: 54px; z-index: 2; }
 #bossBar { position: absolute; left: 14px; top: 98px; z-index: 2; }

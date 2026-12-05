@@ -6,6 +6,7 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-12-05
+- A second Discord button at the top left, next to Xn's: the Classic Warlock Discord, the Warlock community server.
 - Realistic Pre-BiS: Shadow Demo, Fire Demo, Incinerate Pandemic and Incinerate DS now wear Sandworm Skin Gloves
   instead of Hands of Power, as in the Warlock SIM.
 - Build list: Fire Demo 942.2, Shadow Demo 931.9, Incinerate Pandemic 904.1 (now best as Undead); Wrack DS and
