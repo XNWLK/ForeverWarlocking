@@ -5,6 +5,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-05
+- Realistic Pre-BiS: Shadow Demo, Fire Demo, Incinerate Pandemic and Incinerate DS now wear Sandworm Skin Gloves
+  instead of Hands of Power, as in the Warlock SIM.
+- Build list: Fire Demo 942.2, Shadow Demo 931.9, Incinerate Pandemic 904.1 (now best as Undead); Wrack DS and
+  Incinerate DS unchanged.
+
 ### 2026-12-03
 - Health regenerates during a fight, as in the Warlock SIM: every 2.02 seconds you get the health per 5 seconds of your
   items, and a Troll also a share of Regeneration.

@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "57ebb1e",
-    "subject":  "v238: spell ranks per build, Cortex stacking, four evidence-based rules, consumable dropdowns, Rumsey Rums",
+    "commit":  "5ae438a",
+    "subject":  "v240: Sandworm Skin Gloves in the game and on four Realistic Pre-BiS lists (round 321)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-03 15:51",
+    "synced":  "2026-12-05 06:24",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
