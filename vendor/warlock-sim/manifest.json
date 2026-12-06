@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "5ae438a",
-    "subject":  "v240: Sandworm Skin Gloves in the game and on four Realistic Pre-BiS lists (round 321)",
+    "commit":  "6ad0954",
+    "subject":  "v241: the new layout to try (opt-in), filler row in the DoT chart, \"Xn\u0027s Discord\" (rounds 322-323)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-05 06:24",
+    "synced":  "2026-12-06 14:59",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
