@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "6ad0954",
-    "subject":  "v241: the new layout to try (opt-in), filler row in the DoT chart, \"Xn\u0027s Discord\" (rounds 322-323)",
+    "commit":  "6476ca0",
+    "subject":  "v242: a \"Try the new layout\" popup on the classic page (round 324)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-06 14:59",
+    "synced":  "2026-12-06 15:16",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
