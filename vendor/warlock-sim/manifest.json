@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "6476ca0",
-    "subject":  "v242: a \"Try the new layout\" popup on the classic page (round 324)",
+    "commit":  "26fae28",
+    "subject":  "v243: talent point worth fixed (gear list kept) and clearer (round 325)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-06 15:16",
+    "synced":  "2026-12-07 02:36",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
