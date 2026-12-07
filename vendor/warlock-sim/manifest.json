@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "01e82c3",
-    "subject":  "v244: \"What each talent is worth\": the whole talent against none (round 325b)",
+    "commit":  "b6460db",
+    "subject":  "v245: the new layout easier to read and less crowded (round 326)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-07 03:02",
+    "synced":  "2026-12-07 17:07",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
