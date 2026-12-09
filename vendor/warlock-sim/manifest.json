@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "813c91f",
-    "subject":  "v248: every talent simulated; Goblin Sapper off the GCD (round 330)",
+    "commit":  "336726a",
+    "subject":  "v249: your distance to the boss; Grim Reach and Destructive Reach; Health Funnel icon (round 331)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-09 17:38",
+    "synced":  "2026-12-09 22:15",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

@@ -6,6 +6,9 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-12-09
+- The Warlock SIM has a new setting, your distance to the boss. Here you stand where you walk and every spell's range
+  (with Grim Reach and Destructive Reach) is checked against where you really are, so an imported settings code's
+  distance is switched off and listed after the import.
 - Demon Armor: you now wear it all fight, as in the Warlock SIM, so your health regenerates 15 every 5 seconds (19.5
   with Demonic Aegis). Its armor and Shadow resistance change nothing here.
 - The new talents of the Warlock SIM can be played here, with the same rules as the sim:

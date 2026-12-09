@@ -272,6 +272,10 @@ function buildConfig() {
    ['petSpellLock', 'Spell Lock'], ['petDevourPerMin', 'Devour Magic'], ['petSoothingKiss', 'Soothing Kiss']].forEach(function (x) {
     if (cfg.fight[x[0]]) { cfg.fight[x[0]] = typeof cfg.fight[x[0]] === 'number' ? 0 : false; leftOut.push(x[1]); }
   });
+  // Sim v249: "Your distance to the boss" (fight.distance) - here you stand where you walk, and every spell's range (with Grim
+  // Reach / Destructive Reach) is checked against where you really are. A code's distance is switched off (0: the sim
+  // average fights right at the boss) and listed.
+  if (cfg.fight.distance > 0) { leftOut.push('Your distance to the boss (' + cfg.fight.distance + ' yd; here you stand where you walk)'); cfg.fight.distance = 0; }
   const exclusive = {};
   Object.keys(cfg.buffs).forEach(function (k) {
     const b = cfg.buffs[k];
