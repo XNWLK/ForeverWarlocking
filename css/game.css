@@ -287,6 +287,12 @@ button.name:hover { background: none; border-bottom-color: currentColor; }
 .pet .bar { --h: 4px; border-radius: 3px; }
 .pet .bar.mana { --h: 11px; }                 /* the pet's mana carries its numbers; its health never changes */
 .pet .bar.mana b { font-size: 9px; }
+.pet.hurts .bar.health { --h: 11px; }          /* sim v248: your demon takes damage, so its health carries numbers too */
+.pet.hurts .bar.health b { font-size: 9px; }
+.pet.dead .portrait { filter: grayscale(1); opacity: 0.55; }
+.pet.dead .unit-sub { color: #ff8f8f; }
+.pet-buttons button[hidden] { display: none; }
+#btnPetSummon { border-color: rgba(185, 138, 255, 0.7); }
 .pet-buttons { display: flex; gap: 4px; margin-top: 2px; }
 .pet-buttons button { flex: 1; padding: 1px 0; font-size: 11px; }
 .pet.none .bar, .pet.none .pet-buttons, .pet.none .portrait { display: none; }
@@ -388,6 +394,7 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .float.pet { font-size: 17px; color: #fff; }
 .float.pet.crit { font-size: 24px; }
 .float.miss { font-size: 20px; color: #fff; }
+.float.heal { font-size: 17px; color: #6dff8f; }            /* Health Funnel's heals on your demon (with a + in front) */
 
 #moveBanner { position: fixed; z-index: 3; left: 50%; top: 22%; transform: translateX(-50%); padding: 6px 18px; border-radius: 8px; background: rgba(120, 20, 16, 0.85); border: 1px solid #ff6a5e; color: #fff; font: 700 22px/1.2 "Segoe UI", system-ui, sans-serif; text-shadow: 0 1px 2px #000; pointer-events: none; }
 #moveBanner.soon { background: var(--glass); border-color: var(--line-bright); font-size: 14px; font-weight: 600; color: var(--ink-dim); }
@@ -763,6 +770,8 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .cb .tl-aura i.clip, .cb .tl-aura.fire i.clip { background: #fff; }
 .cb .log li.miss { color: #9aa0b5; }
 .cb .float.miss { color: #cfe6ff; }
+.cb .float.heal { color: #56b4e9; }
+.cb .pet.dead .unit-sub { color: #f0b27a; }
 .cb .lesson-checks li.ok i, .cb .challenge-line b.pass, .cb .card.lesson.passed h4 b, .cb .review table.progress-table td.trend.good { color: #56b4e9; }
 .cb .lesson-checks li.bad i, .cb .challenge-line b.fail, .cb .review table.progress-table td.trend.bad { color: #e69f00; }
 

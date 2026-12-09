@@ -4,7 +4,8 @@
 
 const NUMBER = /^\d+(\.\d+)?$/;
 
-// state: { build, race, dummies, health, fight: { timed, seconds, endless, moveEvery, moveDuration, hitEvery }, latency,
+// state: { build, race, dummies, health, fight: { timed, seconds, endless, moveEvery, moveDuration, hitEvery, petDmgTaken,
+//          fireShield, tankHitEvery, soulHarvestEvery (sim v248: pd=, fs=, sh=) }, latency,
 //          buildCode, settingsCode, challenge ('drill:opener' | 'encounter:fireDance' | 'seed:word' | ''),
 //          gear ('preBis' | 'maxBis': the gear choice; carried as gear=max only for Max Pre-BiS) }
 export function makeLink(state) {
@@ -16,6 +17,9 @@ export function makeLink(state) {
   p.set('fight', f.endless ? (f.endless === 'execute' ? 'x' : 'e') : f.timed ? 't' + f.seconds : 'h' + state.health);   // e, x = infinite health (x: in execute range)
   if (f.moveEvery > 0 && f.moveDuration > 0) p.set('move', f.moveEvery + '-' + f.moveDuration);
   if (f.hitEvery > 0) p.set('hit', String(f.hitEvery));
+  if (f.petDmgTaken > 0) p.set('pd', String(f.petDmgTaken));
+  if (f.fireShield) p.set('fs', String(f.tankHitEvery || 3));
+  if (f.soulHarvestEvery > 0) p.set('sh', String(f.soulHarvestEvery));
   if (state.latency > 0) p.set('latency', String(state.latency));
   if (state.buildCode) p.set('bc', state.buildCode);
   if (state.settingsCode) p.set('sc', state.settingsCode);
@@ -45,6 +49,9 @@ export function readLink() {
     const move = (p.get('move') || '').split('-');
     if (move.length === 2 && NUMBER.test(move[0]) && NUMBER.test(move[1])) { out.fight.moveEvery = Math.min(600, Number(move[0])); out.fight.moveDuration = Math.min(60, Number(move[1])); }
     if (NUMBER.test(p.get('hit') || '')) out.fight.hitEvery = Math.min(60, Number(p.get('hit')));
+    if (NUMBER.test(p.get('pd') || '')) out.fight.petDmgTaken = Math.min(5000, Math.round(Number(p.get('pd'))));
+    if (NUMBER.test(p.get('fs') || '')) { out.fight.fireShield = true; out.fight.tankHitEvery = Math.max(0.5, Math.min(30, Number(p.get('fs')))); }
+    if (NUMBER.test(p.get('sh') || '')) out.fight.soulHarvestEvery = Math.min(600, Number(p.get('sh')));
   }
   if (NUMBER.test(p.get('latency') || '')) out.latency = Math.max(0, Math.min(1000, Math.round(Number(p.get('latency')))));
   return out;

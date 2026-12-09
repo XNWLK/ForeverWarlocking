@@ -606,7 +606,7 @@ export function createExtras(WL, handlers) {
         watch.dots[id] = up;
       });
       const cursed = !!combat.debuff(i, 'coe');
-      if (watch.coe[i] && !cursed && alive) callout('Curse of the Elements fell off' + where);
+      if (watch.coe[i] && !cursed && alive && !combat.debuff(i, 'coex')) callout('Curse of the Elements fell off' + where);   // not when your Curse of Exhaustion replaced it
       watch.coe[i] = cursed;
     }
     // A DoT cast again while it still had ticks left (one Bane pushing another off is a choice, not a slip).

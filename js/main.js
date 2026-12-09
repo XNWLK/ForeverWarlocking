@@ -265,10 +265,10 @@ function buildConfig() {
     const c = cfg.consumables[k];
     if (c.on && c.explosive) { c.on = false; leftOut.push(c.name); }
   });
-  // Sim v248: fight settings this page does not play (the Imp's Fire Shield on a tank, adds dying for Soul Harvesting, damage
-  // to your demon and its utility spells) are switched off - for you and for the sim average. Demon Armor is played.
-  [['fireShield', 'Fire Shield on the tank'], ['soulHarvestEvery', 'Adds dying for Soul Harvesting'], ['petDmgTaken', 'Damage to your demon'],
-   ['petTaunt', 'Torment and Suffering'], ['petSacrificeBelow', 'Voidwalker Sacrifice'], ['petTaintedBlood', 'Tainted Blood'],
+  // Sim v248: your demon's utility spells are not played here, so they are switched off - for you and for the sim average.
+  // Demon Armor is played; Fire Shield on the tank, Soul Harvesting adds and damage to your demon come from the Fight panel
+  // (fightOptions, below), which wins over an imported code.
+  [['petTaunt', 'Torment and Suffering'], ['petSacrificeBelow', 'Voidwalker Sacrifice'], ['petTaintedBlood', 'Tainted Blood'],
    ['petSpellLock', 'Spell Lock'], ['petDevourPerMin', 'Devour Magic'], ['petSoothingKiss', 'Soothing Kiss']].forEach(function (x) {
     if (cfg.fight[x[0]]) { cfg.fight[x[0]] = typeof cfg.fight[x[0]] === 'number' ? 0 : false; leftOut.push(x[1]); }
   });
@@ -289,6 +289,12 @@ function buildConfig() {
   cfg.fight.moveEvery = fight.moveEvery > 0 && fight.moveDuration > 0 ? fight.moveEvery : 0;
   cfg.fight.moveDuration = cfg.fight.moveEvery ? fight.moveDuration : 0;
   cfg.fight.hitEvery = fight.hitEvery;
+  // The Fight panel's talent options (sim v248): damage to your demon, the Imp's Fire Shield on the tank, Soul Harvesting adds.
+  cfg.fight.petDmgTaken = fight.petDmgTaken > 0 ? fight.petDmgTaken : 0;
+  cfg.fight.petResummon = true;                                    // here you press Summon yourself; the sim summons again too
+  cfg.fight.fireShield = !!fight.fireShield;
+  cfg.fight.tankHitEvery = fight.tankHitEvery > 0 ? fight.tankHitEvery : 3;
+  cfg.fight.soulHarvestEvery = fight.soulHarvestEvery > 0 ? fight.soulHarvestEvery : 0;
   return cfg;
 }
 // The gear choice as it is kept, and whether the fight that is set up wears Max Pre-BiS (keys of bests and history).
@@ -296,7 +302,7 @@ function gearPreset() { return getSetting('gearPreset') === 'maxBis' ? 'maxBis' 
 function gearName(mode) { return mode === 'maxBis' ? 'Max Pre-BiS' : 'Realistic Pre-BiS'; }
 function maxGear() { return !!config && config.gearMode === 'maxBis'; }
 function fightOptions() {
-  const none = { timed: false, seconds: 180, endless: '', moveEvery: 0, moveDuration: 0, hitEvery: 0 };
+  const none = { timed: false, seconds: 180, endless: '', moveEvery: 0, moveDuration: 0, hitEvery: 0, petDmgTaken: 0, fireShield: false, tankHitEvery: 3, soulHarvestEvery: 0 };
   const f = challenge ? Object.assign(none, challenge.fight) : Object.assign(none, getSetting('fight') || {});
   if (f.endless) { f.endless = f.endless === 'execute' ? 'execute' : 'full'; f.timed = false; }   // infinite health: '' | 'full' | 'execute'
   return f;
@@ -313,8 +319,8 @@ function readCustomBuild() {
     const b = WL.decodeBuild(code), problems = WL.validateBuild(b);
     if (problems.length) return (b.migrated || []).concat(problems);   // a removed talent's points left unspent can break the tree
     b.key = 'custom'; b.custom = true; b.name = b.short;
-    // No pet swap here; nor (sim v248) Health Funnel or Curse of Exhaustion, as lines or as rules (not playable here).
-    const NO_PLAY = { swapToImp: 1, swapToSuccubus: 1, healthFunnel: 1, curseOfExhaustion: 1 };
+    // No pet swap here (Health Funnel and Curse of Exhaustion are played since the talents round of 2026-12-09).
+    const NO_PLAY = { swapToImp: 1, swapToSuccubus: 1 };
     const noSwap = function (a) { const r = /^rule:(\d+)$/.exec(a), x = r && b.rules && b.rules[+r[1]]; return !NO_PLAY[a] && !(x && NO_PLAY[x.spell]); };
     b.rotation = b.rotation.filter(noSwap);
     Object.keys(b.groups || {}).forEach(function (g) { b.groups[g] = b.groups[g].filter(noSwap); });   // nor inside a group
@@ -341,7 +347,7 @@ const hud = createHud(WL, {
   onRings: function (on) { setSetting('rings', on); rings.visible = on; },
   onReset: function () { resetFight(); hud.log('Fight reset.'); },
   onPull: function () { togglePull(); },
-  onPet: function (mode) { combat.update(fightClock, ctx); combat.petCommand(mode); },
+  onPet: function (mode) { petOrder(mode); },
   onSound: function (on) { setSetting('sound', on); sound.setOn(on); },
   // Edit bar: swap what is in two slots, give a slot another key, or go back to the default.
   onSwap: function (a, b) { swapSlots(a, b); },
@@ -412,6 +418,12 @@ const extras = createExtras(WL, {
   log: function (text, kind) { hud.log(text, kind); }
 });
 
+// Spells with no icon of their own in the sim's sheet use their talent's (the sim's page does the same since sim v248);
+// the sim's log names a summon 'summon:<demon>' (its demon's picture). 'summon' (your own) is set in newCharacter.
+[['healthFunnel', 'talent_improvedHealthFunnel'], ['curseOfExhaustion', 'talent_curseOfExhaustion'], ['felDomination', 'talent_felDomination'], ['soulHarvest', 'talent_soulHarvesting'],
+ ['summon:imp', 'pet_imp'], ['summon:succubus', 'pet_succubus'], ['summon:felhunter', 'pet_felhunter'], ['summon:voidwalker', 'pet_voidwalker'], ['pet:fireShield', 'pet_imp']].forEach(function (p) {
+  if (!WL.ICONS[p[0]] && WL.ICONS[p[1]]) WL.ICONS[p[0]] = WL.ICONS[p[1]];
+});
 // What a spell's picture is (the race's cooldown and Amplify Curse have their own).
 function iconFor(key) {
   if (key === 'racial') return character && character.racial ? WL.ICONS[RACIAL_ICON[character.racial.name]] || '' : '';
@@ -426,14 +438,16 @@ const aids = createAids(WL, { icon: iconFor, hint: function (key, racial, amplif
 // change, a new spell after a sync) goes to its usual slot when that is free, else to the first free one.
 function barKey(build) { return build.custom ? 'c' + hash(getSetting('buildCode')) : build.key; }
 function layoutBar(build, table, race) {
-  const auto = actionBarFor(build, table, race, ACTION_CODES.length, getSetting('homes'));
+  const auto = actionBarFor(build, table, race, ACTION_CODES.length, getSetting('homes'), config);
   const saved = (getSetting('bars') || {})[barKey(build)];
   if (!saved || !Array.isArray(saved.slots)) return auto;
   const off = saved.off || [];
   function usable(k) {
     if (k === 'racial') return race.racials.some(function (r) { return r.effect === 'cooldown'; });
     if (k === 'amplifyCurse') return !!(build.talents && build.talents.amplifyCurse);
-    return !!table[k] && k !== 'drainSoul';
+    if (k === 'summon') return !!build.pet;                // getting your demon back (it can die when it takes damage)
+    if (k === 'drainSoul') return !!table[k] && harvestOn(build);   // only to finish a dying add (Soul Harvesting)
+    return !!table[k];
   }
   const bar = auto.map(function (x, i) { const k = saved.slots[i]; return k && usable(k) ? k : null; });
   auto.forEach(function (k, i) {
@@ -443,6 +457,8 @@ function layoutBar(build, table, race) {
   });
   return bar;
 }
+// Soul Harvesting adds die under your Drain Soul in this fight (the Fight panel; the build needs the talent).
+function harvestOn(build) { return !!(config && config.fight.soulHarvestEvery > 0 && build.talents && build.talents.soulHarvesting); }
 function barOff() { const s = (getSetting('bars') || {})[barKey(character.build)]; return s && s.off ? s.off.slice() : []; }
 function saveBar(bar, off) {
   const bars = Object.assign({}, getSetting('bars'));
@@ -503,7 +519,16 @@ function fightKey() {
   return [b.custom ? 'c' + hash(getSetting('buildCode')) : b.key, character.raceKey, targets, f.endless ? 'e' + f.endless : f.timed ? 't' + f.seconds : 'h' + character.dummyHealth,
           f.moveEvery > 0 && f.moveDuration > 0 ? 'm' + f.moveEvery + '-' + f.moveDuration : '', f.hitEvery > 0 ? 'x' + f.hitEvery : '',
           code ? 's' + hash(code) : '', late ? 'l' + late : '',
-          combat.state.precastKey ? 'p' + combat.state.precastKey : ''].concat(maxGear() ? ['gmax'] : []).join('|');   // a fight opened with a precast has its own best
+          combat.state.precastKey ? 'p' + combat.state.precastKey : ''].concat(talentParts(f)).concat(maxGear() ? ['gmax'] : []).join('|');
+}
+// The Fight panel's talent options (sim v248) that are on: a part each in the names of bests (none when all are off, so
+// older bests keep their names).
+function talentParts(f) {
+  const p = [];
+  if (f.petDmgTaken > 0) p.push('pd' + f.petDmgTaken);
+  if (f.fireShield) p.push('fs' + (f.tankHitEvery || 3));
+  if (f.soulHarvestEvery > 0) p.push('sh' + f.soulHarvestEvery);
+  return p;   // a fight opened with a precast has its own best
 }
 // Max Pre-BiS gear adds a part to the names of bests, curves and history ('gmax'), so those fights are never compared
 // with ones in Realistic Pre-BiS; Realistic (and an imported code's own gear) keeps the names it always had.
@@ -616,6 +641,9 @@ const panels = createPanels({
       : options.timed ? 'Timed fight: ' + options.seconds + ' s.' : 'The fight ends when the dummies are dead.', 'proc');
     if (config.fight.moveEvery) hud.log('You have to move every ' + config.fight.moveEvery + ' s for ' + config.fight.moveDuration + ' s.');
     if (config.fight.hitEvery) hud.log('You take a hit every ' + config.fight.hitEvery + ' s.');
+    if (config.fight.petDmgTaken) hud.log('Your demon takes ' + config.fight.petDmgTaken + ' damage a second.');
+    if (config.fight.fireShield) hud.log('Your Imp\'s Fire Shield is on the tank, hit every ' + config.fight.tankHitEvery + ' s' + (character.build.pet === 'imp' ? '.' : ' (this build has no Imp out).'));
+    if (config.fight.soulHarvestEvery) hud.log('An add dies under your Drain Soul every ' + config.fight.soulHarvestEvery + ' s' + (character.build.talents && character.build.talents.soulHarvesting ? '.' : ' (this build has no Soul Harvesting).'));
   },
   // Codes from the DPS sim: a build (WFB1:...) and / or settings (WFS1:...). Empty = remove.
   // link: a share link of the DPS sim instead (...#share=code) - it carries settings and maybe a build and a race.
@@ -810,6 +838,9 @@ function fightTitle() {
     : f.timed ? Math.round(f.seconds) + ' s' : Number(getSetting('dummyHealth') || 0).toLocaleString('en-US') + ' health');
   if (f.moveEvery > 0) parts.push('moving ' + f.moveDuration + ' s every ' + f.moveEvery + ' s');
   if (f.hitEvery > 0) parts.push('a hit every ' + f.hitEvery + ' s');
+  if (f.petDmgTaken > 0) parts.push('demon takes ' + f.petDmgTaken + ' a second');
+  if (f.fireShield) parts.push('Fire Shield on the tank');
+  if (f.soulHarvestEvery > 0) parts.push('an add every ' + f.soulHarvestEvery + ' s');
   if (maxGear()) parts.push('Max Pre-BiS');
   return parts.join(', ');
 }
@@ -896,7 +927,7 @@ function askSimAverage(seconds) {
 const boltsAt = new Array(41).fill(0), deathWaiting = new Array(41).fill(false);
 const spot = new THREE.Vector3(), staffAt = new THREE.Vector3();
 // Which sound a spell makes when it takes hold of the target (a DoT, a curse). Damage over time itself is silent.
-const APPLY_SOUND = { corruption: 'rot', siphonLife: 'rot', curseOfElements: 'curse', baneOfAgony: 'curse', baneOfDoom: 'curse', baneOfHavoc: 'curse' };
+const APPLY_SOUND = { corruption: 'rot', siphonLife: 'rot', curseOfElements: 'curse', curseOfExhaustion: 'curse', baneOfAgony: 'curse', baneOfDoom: 'curse', baneOfHavoc: 'curse' };
 function hitSound(e) {
   if (e.pet) { sound.play('petHit'); return; }
   sound.play(e.key === 'immolate' ? 'ignite' : e.school === 'fire' ? 'hitFire' : 'hitShadow');
@@ -905,7 +936,7 @@ function hitSound(e) {
 // What a cast or channel sounds like while it lasts.
 function castSound(key) {
   const spell = combat.spells[key];
-  return spell.school === 'fire' ? 'fire' : spell.leech ? 'drain' : 'shadow';
+  return !spell ? 'shadow' : spell.school === 'fire' ? 'fire' : spell.leech || key === 'healthFunnel' ? 'drain' : 'shadow';
 }
 function onCombatEvent(e) {
   if (e.type === 'precast') {                              // you opened with a precast (key), or it was stopped after the pull (null)
@@ -979,9 +1010,12 @@ function procAlert(name) {
 // hum; the dummies fall as its record says).
 function showLooks(e, again) {
   if (e.type === 'bossfx') { if (again) bossFight.playFx(e.fx); return; }   // a boss fight's looks, watched again
-  const ti = e.target || (again ? 1 : combat.state.target), dummy = dummies[ti], anchor = anchors[ti];
+  const ti = e.target || (again ? 1 : combat.state.target), dummy = dummies[ti], anchor = PET_EVENTS[e.type] ? petAnchor : anchors[ti];
   const fx = SPELL_FX[e.key], lands = e.type === 'hit' || e.type === 'miss';
-  const rides = e.key === 'pet:brand';   // extra damage that comes with the pet's own hit: no second strike, no second sound
+  // Extra damage that comes with the pet's own hit (Brand), or from the tank's Fire Shield: no strike, no second sound.
+  const rides = e.key === 'pet:brand' || e.key === 'pet:fireShield';
+  if (PET_EVENTS[e.type]) { petLooks(e, again); return; }
+  if (e.type === 'harvest' && !again) { effects.ring(spot.set(controls.player.x, 0.1, controls.player.z), 0x8dff9a, 0.3, 1.8, 0.5, false); sound.play('proc'); }
   if (e.pet && lands && !rides) pet.strike();
 
   // Sounds.
@@ -1009,7 +1043,8 @@ function showLooks(e, again) {
   const instant = (e.type === 'cast' && !(e.castTime > 0) && !e.channel && e.key !== 'lifeTap') || (e.type === 'apply' && e.key === 'baneOfHavoc');
   if (instant) {
     warlock.release();
-    if (!(fx && fx.bolt) && !combat.spells[e.key].aoe) effects.streak(staffAt, dummy.chestAt, fx ? fx.cast : 0xffffff);
+    // Drain Soul on a dying add (Soul Harvesting) and a summon have no dummy to reach for.
+    if (!(fx && fx.bolt) && !e.harvest && e.key !== 'summon' && combat.spells[e.key] && !combat.spells[e.key].aoe) effects.streak(staffAt, dummy.chestAt, fx ? fx.cast : 0xffffff);
   }
 
   if (lands && fx && fx.bolt) {
@@ -1048,6 +1083,24 @@ function showLooks(e, again) {
   }
 }
 
+// Your demon's own events (sim v248: it takes damage, dies, is healed and summoned): shown on the demon, not a dummy.
+const PET_EVENTS = { petHurt: 1, petHeal: 1, petDeath: 1, summon: 1 };
+const petAnchor = { x: 0, y: 0, visible: false };          // your demon's head on screen (its heals float there)
+const petChest = new THREE.Vector3();
+function petModelKind(key) { return key === 'imp' ? 'imp' : key ? 'succubus' : null; }   // other demons borrow the Succubus's shape
+function petLooks(e, again) {
+  petChest.set(pet.state.x, 0.9, pet.state.z);
+  if (!again) hud.event(e, petAnchor);
+  else if (e.type === 'petHeal' && e.src === 'funnel') hud.floatFor({ type: 'heal', amount: e.amount }, petAnchor);
+  if (e.type === 'petHeal' && e.src === 'funnel') { warlock.orbPosition(staffAt); effects.play('leech', { at: staffAt, caster: petChest }); }
+  else if (e.type === 'petDeath') { effects.ring(spot.set(pet.state.x, 0.1, pet.state.z), 0xb98aff, 0.3, 2.2, 0.5, false); sound.play('fizzle'); }
+  else if (e.type === 'summon') {                         // it comes back at your side
+    const p = controls.player;
+    effects.ring(spot.set(p.x, 0.1, p.z), 0xb98aff, 0.4, 3.0, 0.7, false);
+    sound.play('proc');
+  }
+}
+
 function buildByKey(key) { return allBuilds().filter(function (b) { return b.key === key; })[0] || null; }
 
 // The build you start with before you have picked one: the highest in the sim's DPS ranking.
@@ -1068,6 +1121,12 @@ function standingBuffs(build, stats) {
   if (stats.sacrificeActive && build.sacrifice) {
     const what = build.sacrifice.charAt(0).toUpperCase() + build.sacrifice.slice(1);      // Imp, Succubus, Voidwalker, Felhunter
     list.push({ key: 'sacrifice', icon: 'demonicSacrifice', name: 'Demonic Sacrifice (' + what + ')', desc: 'You sacrificed your ' + what + ' before the fight; its gift lasts the whole fight.', from: 'your talents' });
+  }
+  // Your Demon Armor (sim v248; on unless an imported settings code switched it off): only its health regeneration counts.
+  const armor = WL.demonArmorOf ? WL.demonArmorOf(config, build) : null;
+  if (armor && WL.DEMON_ARMOR) {
+    list.push({ key: 'demonArmor', icon: 'talent_demonicAegis', name: WL.DEMON_ARMOR.name, id: WL.DEMON_ARMOR.id, text: WL.DEMON_ARMOR.text, from: 'you',
+                desc: 'Here: ' + (Math.round(armor.hp5 * 100) / 100) + ' health every 5 s' + (armor.aegis ? ' (with Demonic Aegis)' : '') + '. Its armor and Shadow resistance do nothing: the dummy does not hit you.' });
   }
   Object.keys(config.buffs).forEach(function (k) {
     const b = config.buffs[k];
@@ -1117,10 +1176,12 @@ function newCharacter() {
   panels.setFight(fight);
   panels.hideReview();
   const ranges = bar.filter(function (k) { return combat.table[k]; }).map(function (k) { return combat.table[k].range; });
+  WL.ICONS.summon = build.pet ? WL.ICONS['pet_' + build.pet] || '' : '';   // Summon <your demon>: its picture
   character = {
-    build: build, raceKey: raceKey, stats: combat.stats, table: combat.table, spells: combat.spells, bar: bar,
+    build: build, raceKey: raceKey, bar: bar,
     racial: combat.racial(), dummyHealth: dummyHealth, executePct: config.fight.executePct, targets: targets,
     builds: allBuilds(), timed: fight.timed, endless: fight.endless,
+    petHurts: config.fight.petDmgTaken > 0,                 // your demon takes damage in this fight (its health bar shows numbers)
     gearMode: config.gearMode, gearChoice: gearPreset(), gearCustom: gearCustom,   // the gear worn ('preBis' | 'maxBis' | an imported code's own), the choice kept, whether that choice is in use
     maxRange: Math.max.apply(null, ranges.concat([0])),
     lessonKey: build.custom ? 'c' + hash(getSetting('buildCode')) : build.key,  // lessons and progress are kept per build
@@ -1129,10 +1190,17 @@ function newCharacter() {
     smallPlate: bossId ? bossFight.smallPlate : null, targetGroups: bossId ? bossFight.groups : null,
     bossAuras: bossId ? bossFight.auras : null           // what the boss put on you (a curse), for the buff row
   };
+  // Read from the fight each time: they change when your demon dies and when it is summoned again (Soul Link, Demonic
+  // Knowledge and the like count only while it is out).
+  Object.defineProperties(character, {
+    stats: { enumerable: true, get: function () { return made.stats; } },
+    table: { enumerable: true, get: function () { return made.table; } },
+    spells: { enumerable: true, get: function () { return made.spells; } }
+  });
   character.standing = standingBuffs(build, combat.stats);
   extras.setCharacter(character, config, leftOut, challenge);
   hud.setCharacter(character);
-  spellbook.setSpells(bookSpells(build, combat.table, WL.RACES[raceKey], bookName));
+  spellbook.setSpells(bookSpells(build, combat.table, WL.RACES[raceKey], bookName, config));
   aids.setCharacter(character);
   touch.setTargets(Math.min(3, targets));
   encounter.start(challenge && challenge.encounter ? challenge : null);
@@ -1209,6 +1277,14 @@ function togglePull() {
   hud.setPull(true);
   hud.log('Pull in ' + pull.seconds + ' s. The fight begins at zero, or sooner if your spell lands first.', 'proc');
   sound.play('warn');
+}
+
+// Attack, Follow (nothing while your demon is dead) or Summon (the pet frame's button while it is dead: a press like a slot's).
+function petOrder(mode) {
+  if (mode === 'summon') { press('summon'); return; }
+  if (!combat.pet) return;
+  combat.update(fightClock, ctx);
+  combat.petCommand(mode);
 }
 
 function press(key) {
@@ -1391,8 +1467,8 @@ function act(combo) {
     return true;
   }
   if (combo === binds.review) { reviewOrEnd(); return true; }
-  if (combo === binds.petAttack) { combat.update(fightClock, ctx); combat.petCommand('attack'); return true; }
-  if (combo === binds.petFollow) { combat.update(fightClock, ctx); combat.petCommand('follow'); return true; }
+  if (combo === binds.petAttack) { petOrder('attack'); return true; }
+  if (combo === binds.petFollow) { petOrder('follow'); return true; }
   if (combo === binds.reset) { resetFight(); hud.log('Fight reset.'); return true; }
   if (combo === binds.pull) { togglePull(); return true; }
   if (combo === binds.zoomIn) { controls.zoom(-1); return true; }
@@ -1528,6 +1604,8 @@ function frame() {
   if (script.forced && !combat.state.over) combat.result.track.moved += Math.min(0.25, elapsed);
   const kind = script.banner ? script.banner.text.replace(/[\d.\s]+/g, '') : '';
   if (kind !== bannerKind) { bannerKind = kind; if (script.banner) sound.play(script.banner.soon ? 'warn' : 'move'); }
+  // Soul Harvesting: an add is dying and waits for your Drain Soul (quiet: no sound of its own).
+  if (!ctx.banner && combat.harvestDue && combat.harvestDue() && !combat.state.over) ctx.banner = { text: 'An add is dying: Drain Soul it', soon: false };
   // A boss fight: the boss acts, the adds move, you may be feared or knocked away (before the distances are taken).
   const bossOut = bossOn ? bossFight.update(dt, time, player, combat) : null;
   if (bossOn) { colliders.length = fixedColliders; const c = bossFight.collider(); if (c) colliders.push(c); }
@@ -1542,8 +1620,10 @@ function frame() {
     ctx.gaps = bossGaps;
   } else ctx.gaps = GAPS;
 
-  // The pet walks first, so the casting rules know whether it is in range of its dummy.
-  const P = combat.pet;
+  // The pet walks first, so the casting rules know whether it is in range of its dummy. Dead (sim v248: it can take
+  // damage), its model is gone; summoned again, it appears at your side (setKind puts it at home).
+  const P = combat.pet, petWant = P ? petModelKind(P.key || character.build.pet) : null;
+  if (pet.state.kind !== petWant) pet.setKind(petWant);
   if (P) {
     const petCast = P.casting ? Math.min(1, (combat.state.t - P.casting.start) / (P.casting.end - P.casting.start)) : 0;
     // A boss is big: the pet stops when its reach meets the edge, not the middle (or it would keep running on the spot).
@@ -1635,7 +1715,10 @@ function frame() {
 
   // A channel on one dummy draws a beam to it; an area channel rains fire around its dummy, or burns around you.
   const area = S.channel && combat.spells[S.channel.key].aoe ? combat.table[S.channel.key] : null;
-  if (S.channel && !area) {
+  if (S.channel && !area && S.channel.key === 'healthFunnel') {   // Health Funnel: the beam goes to your demon
+    beam.material.color.set(0x8dff9a);
+    beam.set(warlock.orbPosition(from), petChest.set(pet.state.x, 0.9, pet.state.z), time);
+  } else if (S.channel && !area && dummies[S.channel.target]) {
     beam.material.color.set(S.channel.key === 'wrack' ? 0xb07cff : 0x8dff9a);
     beam.set(warlock.orbPosition(from), dummies[S.channel.target].chestAt, time);
   } else beam.hide();
@@ -1667,6 +1750,12 @@ function frame() {
     anchor.x = (head.x * 0.5 + 0.5) * window.innerWidth;
     anchor.y = (-head.y * 0.5 + 0.5) * window.innerHeight;
   }
+  if (pet.state.kind) {                                    // your demon's head on screen (Health Funnel's heals float there)
+    head.set(pet.state.x, pet.state.kind === 'imp' ? 1.2 : 2.0, pet.state.z).project(camera);
+    petAnchor.visible = head.z < 1 && Math.abs(head.x) < 1.1 && Math.abs(head.y) < 1.1;
+    petAnchor.x = (head.x * 0.5 + 0.5) * window.innerWidth;
+    petAnchor.y = (-head.y * 0.5 + 0.5) * window.innerHeight;
+  } else petAnchor.visible = false;
   const ends = combat.endless && !combat.state.over && combat.state.fightStart !== null;   // "Review the fight" is what ends a fight with infinite health
   if (ends !== reviewEnds) { reviewEnds = ends; panels.setReviewButton(ends); }
   hud.render(combat, ctx, time, anchors);
@@ -1677,10 +1766,13 @@ function frame() {
 renderer.setAnimationLoop(frame);
 
 // What the ghost needs to know: where you stand, the second of the fight (null before it begins), the sim's casts.
+let ghostPetRange = 0;                                     // your demon's reach, kept for the ghost's while yours is dead
 function ghostView(player, t) {
-  const P = combat.pet, pc = config.pets[character.build.pet], swing = pc && pc.melee ? pc.melee.swing : 2;
+  const P = combat.pet;
+  if (P) ghostPetRange = P.range;
+  const pc = config.pets[character.build.pet], swing = pc && pc.melee ? pc.melee.swing : 2;
   return { show: extras.show().ghost && !bossOn, race: character.raceKey, player: player, t: t, casts: simResult && simResult.casts, targets: targets, camera: camera,
-           petKind: P ? (character.build.pet === 'imp' ? 'imp' : 'succubus') : null, petHits: simResult && simResult.petHits, petRange: P ? P.range : 0, swing: swing,
+           petKind: petModelKind(character.build.pet), petHits: simResult && simResult.petHits, petRange: P ? P.range : ghostPetRange, swing: swing,
            over: replay.state.active ? false : combat.state.over,
            spot: function (i) { return SPOTS[i]; }, chest: function (i) { return dummies[i].chestAt; } };
 }
@@ -1751,7 +1843,9 @@ function replayFrame(dt, time) {
   warlock.root.rotation.y = s.yaw;
   warlock.update(dt, time, s.mv, s.h, spell ? spell.school : null);
   showFear(bossOn && !!(s.boss && s.boss.fr), s.x, s.z, s.h, time);
-  if (combat.pet && s.pet) pet.place(s.pet.x, s.pet.z, s.pet.yaw, s.pet.mv, dt, time);
+  const petSeen = s.pet ? petModelKind(character.build.pet) : null;   // dead at that moment: not there
+  if (pet.state.kind !== petSeen) pet.setKind(petSeen);
+  if (s.pet) pet.place(s.pet.x, s.pet.z, s.pet.yaw, s.pet.mv, dt, time);
   if (bossOn) {                                            // the boss and its adds where the record says
     bossFight.applySnap(s.boss, dt, time);
     for (let i = 1; i <= targets; i++) dummies[i].setSelected(false);
@@ -1801,7 +1895,7 @@ const gamepad = createGamepad({
   nextTarget: function () { nextTarget(); },
   pull: function () { togglePull(); },
   cancel: function () { combat.cancel(); },
-  pet: function (mode) { combat.update(fightClock, ctx); combat.petCommand(mode); },
+  pet: function (mode) { petOrder(mode); },
   reset: function () { resetFight(); hud.log('Fight reset.'); },
   review: function () { if (panels.reviewOpen()) panels.hideReview(); else reviewOrEnd(); },
   inUse: function () { hud.setPadLabels(PAD_LABELS); }       // the slots show what to press on the controller

@@ -28,6 +28,10 @@ export const SPELL_FX = {
   baneOfAgony:     { cast: 0xc04cff, apply: 'sigil', color: 0xc04cff, tick: 'rot' },
   baneOfDoom:      { cast: 0xff3355, apply: 'sigil', color: 0xff3355, tick: 'doom' },
   curseOfElements: { cast: 0x7d6bff, apply: 'curse' },
+  curseOfExhaustion: { cast: 0x6e7fb0, apply: 'curse' },
+  healthFunnel:    { cast: 0x8dff9a },
+  drainSoul:       { cast: 0x8dff9a },
+  summon:          { cast: 0xb98aff },
   siphonLife:      { cast: 0x6dff8f, apply: 'siphon', tick: 'leech' },
   drainLife:       { cast: 0x8dff9a, tick: 'leech' },
   wrack:           { cast: 0xb07cff, tick: 'wrack' },
@@ -38,7 +42,8 @@ export const SPELL_FX = {
   'pet:firebolt':  { bolt: { style: 'fire', color: 0xff8a2a, core: 0xfff0b0, size: 0.2, speed: 40 }, land: 'emberHit' },
   'pet:lashOfPain': { land: 'lash' },
   'pet:melee':     { land: 'slash' },
-  'pet:brand':     { land: 'brand' }
+  'pet:brand':     { land: 'brand' },
+  'pet:fireShield': { land: 'emberHit' }
 };
 
 export function createEffects(scene) {

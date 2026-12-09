@@ -40,7 +40,11 @@ export const FAIL_TEXT = {
   noRacial: 'Your race has nothing to use',
   feared: 'You are feared',
   immune: 'That target is immune to fire',
-  shielded: 'That target is shielded'
+  shielded: 'That target is shielded',
+  noPet: 'You have no demon',                              // sim v248: Health Funnel / Summon
+  petAlive: 'Your demon is already out',
+  petFull: 'Your demon is at full health',
+  noAdd: 'No add is dying'
 };
 
 // The key a spell's damage is booked under: plain for the first target, x2: / x3: for the others (as in the engine).
@@ -67,12 +71,19 @@ export function rowKey(target, key) { return target > 1 ? 'x' + target + ':' + k
 // ctx (given to update, press and blocked): { moving, distances: [, d1, d2, d3] you to each target,
 //       gaps: [[..]] target to target, petDistance: the pet to its target }. Anything left out counts as "in range".
 export function createCombat(opts) {
-  const WL = opts.WL, build = opts.build, raceKey = opts.raceKey;
+  const WL = opts.WL, raceKey = opts.raceKey, BUILD0 = opts.build;
+  // Sim v248: while your demon is dead you fight as a build without one (rebuild): build, stats and table change then.
+  let build = BUILD0;
   // gearMode 'preBis' (the sim's page default since its v181): each build in its own Pre-BiS gear, as the engine does.
   const cfg = WL.cfgFor ? WL.cfgFor(build, opts.config) : opts.config;
-  const stats = WL.computeStats(build, raceKey, cfg);
-  const table = WL.buildSpellTable(build, stats, cfg);
-  const SPELLS = WL.spellsFor(cfg, build);              // sim v238: with the build's own spell ranks (build.ranks)
+  let stats = WL.computeStats(build, raceKey, cfg);
+  let table = WL.buildSpellTable(build, stats, cfg);
+  const SPELLS = Object.assign({}, WL.spellsFor(cfg, build));   // sim v238: with the build's own spell ranks (build.ranks)
+  // Sim v248: summoning your demon again after it died - a cast bar of its own (key 'summon'; not in the spell table).
+  const SUMMON_IDS = { imp: 688, succubus: 712, voidwalker: 697, felhunter: 691 };
+  if (BUILD0.pet && cfg.pets && cfg.pets[BUILD0.pet]) {
+    SPELLS.summon = { id: SUMMON_IDS[BUILD0.pet], name: 'Summon ' + cfg.pets[BUILD0.pet].name, kind: 'summon', school: 'shadow', tree: 'demonology', pet: BUILD0.pet };
+  }
   const race = WL.RACES[raceKey], cb = cfg.combat, isSB = WL.isShadowBolt;
   const emit = opts.onEvent || function () {};
   const check = !!opts.linearDuration, timed = !check && !!opts.timedDuration;
@@ -160,6 +171,41 @@ export function createCombat(opts) {
     return m;
   })();
   const THREAT_ALL = (1 - tv('suppression', 'threatPct') / 100) * THREAT_BUFFS;
+
+  // ---------- sim v248 (its round 330, every talent simulated; Xn, 2026-12-09: "do all of them") ----------
+  // Your demon's health (WL.petMaxHealth): it loses fight.petDmgTaken a second (one hit a second from 1 s; the Voidwalker's
+  // Master Demonologist part lowers it) and Soul Link's share of what you take (Hellfire, the Demonic Rune); Demonic Energies
+  // heals it for its share of all you deal, Health Funnel heals it. At 0 it dies: its attacks end and you fight as a build
+  // without a demon (Soul Link, Demonic Knowledge, Master Demonologist end). The key 'summon' brings it back (the engine's
+  // resummon, the mid-fight pet swap's summon: 10 s, less with Fel Domination when it is ready and with Master Summoner; its
+  // mana paid when the cast starts, given back if the cast is stopped) with full health and mana. The engine summons it by
+  // itself (fight.petResummon); here you press it.
+  const FT = cfg.fight, PH = cfg.petHealth || null, PS = cfg.petSwap || null;
+  const PDT = PH && FT.petDmgTaken > 0 ? +FT.petDmgTaken : 0;
+  const RESUMMON = FT.petResummon !== false && !!PS && !!WL.WARLOCK_BASE_60;
+  const PEN = tv('demonicEnergies', 'healPct') / 100;                       // Demonic Energies' heal share
+  // Health Funnel (data/spells.js): a channel that heals the demon every tick for your health - healthCost when it starts,
+  // healthPerTick at every tick (both x (1 - Improved Health Funnel's cut)), the heal x (1 + its bonus). Without Improved
+  // Health Funnel not on a demon at full health. Only started when the whole channel is affordable (counting heals due); it
+  // stops at a tick when the demon is full, when you could not pay the next tick, or when the demon dies. Pushed back like
+  // any channel; no Spirit regeneration while it runs. Threat: half the health healed x threatPct x the talent's cut.
+  const HFN = SPELLS.healthFunnel || null;
+  const IHF = { heal: 1 + tv('improvedHealthFunnel', 'healPct') / 100, cost: 1 - tv('improvedHealthFunnel', 'costRedPct') / 100,
+                threat: 1 - tv('improvedHealthFunnel', 'threatRedPct') / 100, any: tv('improvedHealthFunnel') > 0 };
+  // The Imp's Fire Shield on the tank (fight.fireShield): every fight.tankHitEvery s the boss lands a melee hit on the tank (the
+  // first at a random moment of the first interval, on dice of its own, R.tank) and the shield deals its Fire damage to the
+  // boss: 13 x (1 + Improved Imp) x the demon's multipliers, partly resisted; no spell power, hit roll or crit, no Brand charge.
+  // Up from the pull; the Imp casts it again (its mana, a 1.5 s global cooldown instead of a Firebolt) when it runs out, and
+  // first thing when it is summoned.
+  const FS = FT.fireShield && FT.tankHitEvery > 0 && cfg.pets && cfg.pets.imp && cfg.pets.imp.fireShield ? cfg.pets.imp.fireShield : null;
+  const FS_EVERY = FS ? +FT.tankHitEvery : 0, FS_K = 1 + tv('improvedImp', 'fireShield') / 100;
+  // Soul Harvesting (fight.soulHarvestEvery = N s, with the talent): an add dies under your Drain Soul every N s of the fight.
+  // Drain Soul pressed while one is dying: one global cooldown and Drain Soul's mana, no damage, not while moving; the add dies
+  // as the global cooldown ends and Soul Harvest is up for 10 s: castRegenPct of your Spirit regeneration also inside the
+  // 5-second rule, and all of it x (1 + regenPct). Adds you were too busy for are not caught up.
+  const SH = tv('soulHarvesting') > 0 && FT.soulHarvestEvery > 0 && table.drainSoul && SPI_REGEN > 0
+    ? { every: +FT.soulHarvestEvery, cast: tv('soulHarvesting', 'castRegenPct'), mult: 1 + tv('soulHarvesting', 'regenPct') / 100, dur: tv('soulHarvesting', 'durSec') } : null;
+  let petSerial = 0, noPetBuild = null;
   function threatMult(key) {
     const s = SPELLS[key];
     let m = THREAT_ALL * ((s && s.threatMult) || 1);
@@ -175,11 +221,13 @@ export function createCombat(opts) {
   const AMP_CD = 180, AMP_LASTS = 30;                     // the sim's cooldown; "Lasts 30 sec." (the talent's text)
 
   function reset(seed) {
+    if (build !== BUILD0) rebuild(BUILD0);                 // a demon that died in the last fight is back
     const seed0 = seed != null ? seed : (opts.seed != null ? opts.seed : Math.floor(Math.random() * 4294967296));
     // One random stream per kind of roll, with the engine's own constants.
     R = { hit: WL.makeRng(seed0 ^ 0x1B873593), crit: WL.makeRng(seed0 ^ 0x85EBCA6B), proc: WL.makeRng(seed0 ^ 0xC2B2AE35),
           vuln: WL.makeRng(seed0 ^ 0x27D4EB2F), jow: WL.makeRng(seed0 ^ 0x3C6EF372),
-          pet: WL.makeRng(seed0 ^ 0x165667B1), push: WL.makeRng(seed0 ^ 0x61C88647) };
+          pet: WL.makeRng(seed0 ^ 0x165667B1), push: WL.makeRng(seed0 ^ 0x61C88647),
+          tank: WL.makeRng(seed0 ^ 0x5BD1E995) };                            // sim v248: the boss's hits on the tank (Fire Shield)
     S = {
       seed: seed0, t: 0, mana: stats.maxMana, health: stats.maxHealth, minHealth: stats.maxHealth, rgnN: 0,
       shards: Infinity,                                   // Soul Shards never run out (Xn, 2026-10-07)
@@ -191,7 +239,9 @@ export function createCombat(opts) {
       cds: {}, buffs: {}, togReady: -Infinity, petSent: false,
       target: 1, havoc: null,
       fightStart: null, fightEnd: null, over: false, presses: [],
-      precastKey: null                                    // the spell you were already casting when the fight began (the sim average then precasts it too)
+      precastKey: null,                                   // the spell you were already casting when the fight began (the sim average then precasts it too)
+      petDown: null, petDeaths: 0, summons: 0,            // sim v248: your dead demon (to summon again), deaths and summons this fight
+      shNext: SH ? SH.every : Infinity, shDue: false      // sim v248: the fight time the next Soul Harvesting add dies at
     };
     T = [null];
     for (let i = 1; i <= N; i++) {
@@ -268,6 +318,11 @@ export function createCombat(opts) {
     if (HEAL) { if (linear) for (let at = HEAL.every; at < linear - EPS; at += HEAL.every) push({ t: S.t + at, o: 0, type: 'heal' }); else push({ t: S.t + HEAL.every, o: 0, type: 'heal', again: true }); }
     if (SAC) { if (linear) for (let at = SAC.every; at < linear - EPS; at += SAC.every) push({ t: S.t + at, o: 0, type: 'sacTick' }); else push({ t: S.t + SAC.every, o: 0, type: 'sacTick', again: true }); }
     if (HIT) push({ t: S.t + R.push() * HIT, o: 1, type: 'dmgTaken' });    // the first hit comes somewhere in the first interval
+    if (FS) {                                              // sim v248: the boss's first hit on the tank; the shield was cast before the pull
+      push({ t: S.t + R.tank() * FS_EVERY, o: 1, type: 'tankHit' });
+      if (P && P.key === 'imp') P.fsUntil = S.t + FS.duration;
+    }
+    if (PDT) push({ t: S.t + 1, o: 0, type: 'petHurt' });  // sim v248: your demon takes damage once a second
   }
   // The fight begins and your pet joins in by itself. In play this happens when your first spell takes effect: an
   // instant or a channel when you press it, a spell with a cast bar when it lands - a spell you start before the
@@ -395,6 +450,7 @@ export function createCombat(opts) {
       // Touch of the Grave heals its hit x healMult (sim v247, patch 2026-12-08: x 1.25 on a 4% hit), spells their leech share.
       const share = key === 'touchOfTheGrave' ? (TOG && TOG.healMult || 1) : (SPELLS[key] && SPELLS[key].leech) || 0;
       if (share) gainHealth(amount * share * LEECH_F);   // sim v238: x the target's leech factor
+      if (PEN > 0 && P && P.hp < P.maxHp) petHeal(amount * PEN, 'energies');   // sim v248: Demonic Energies heals your demon
     }
     emit(Object.assign({ type: isTick ? 'tick' : 'hit', key: key, target: ti, amount: amount, crit: crit, school: SPELLS[key] ? SPELLS[key].school : 'shadow' }, extra));
     // Bane of Havoc: a share of what you (not the pet) do to the other targets is also done to the one it sits on.
@@ -416,8 +472,8 @@ export function createCombat(opts) {
   function kill(ti) {
     const t = T[ti];
     t.dead = true; t.dots = {}; t.deb = {}; t.brandCharges = 0;
-    if (S.cast && S.cast.target === ti) interrupt('dead');
-    if (S.channel && S.channel.target === ti && !SPELLS[S.channel.key].aoe) interrupt('dead');
+    if (S.cast && S.cast.target === ti && S.cast.key !== 'summon') interrupt('dead');
+    if (S.channel && S.channel.target === ti && !SPELLS[S.channel.key].aoe && !S.channel.funnel) interrupt('dead');
     if (S.havoc && S.havoc.target === ti) S.havoc = null;
     let next = 0;
     for (let i = 1; i <= N && !next; i++) if (alive(i)) next = i;
@@ -536,7 +592,7 @@ export function createCombat(opts) {
       deal(key, amount, crit, true, ti);
     }
     if (REV && !rvc && first === false && !S.over) revRoll(false);   // one trigger roll per tick (v214), only if its first landed hit did not crit (v217)
-    if (s.selfDamage && !S.over) { const hurtYou = selfTick(key); loseHealth(hurtYou); emit({ type: 'selfHit', key: key, amount: hurtYou }); }
+    if (s.selfDamage && !S.over) { const hurtYou = selfTick(key); loseHealth(hurtYou); petLink(hurtYou); emit({ type: 'selfHit', key: key, amount: hurtYou }); }
   }
 
   // A finished or instant cast arrives at its target. Returns true when it hit.
@@ -550,7 +606,8 @@ export function createCombat(opts) {
     r.landed++;
     if (key === 'baneOfAgony') { S.ampUp = false; if (AMP_BTN) delete S.buffs.amplifyCurse; }   // Amplify Curse spent on a Bane that landed
     if (s.kind === 'utility') {
-      if (key === 'curseOfElements') { t.deb.coe = S.t + s.duration; emit({ type: 'apply', key: key, target: ti }); }
+      if (key === 'curseOfElements') { if (debuff(ti, 'coex')) curseOff(ti, 'curseOfExhaustion', key); t.deb.coe = S.t + s.duration; emit({ type: 'apply', key: key, target: ti }); }
+      else if (key === 'curseOfExhaustion') coexLand(ti);   // sim v248
       if (ti === 1) jowProc();
       return true;
     }
@@ -601,6 +658,24 @@ export function createCombat(opts) {
     return true;
   }
 
+  // ---------- curses (sim v248, its round 330) ----------
+  // One curse of yours per target: Curse of the Elements and Curse of Exhaustion take each other's place where they land (a
+  // missed curse leaves the old one). Another Warlock's Curse of the Elements (debuffs.coeOther) is not yours: your Curse of
+  // Exhaustion leaves it. Curse of Exhaustion's slow does nothing here (the dummy does not move); Amplify Curse still up after
+  // a missed Bane of Agony goes to it (+20 points of slow).
+  function curseOff(ti, key, by) {
+    const n = key === 'curseOfElements' ? 'coe' : 'coex';
+    T[ti].deb[n] = S.t;
+    emit({ type: 'remove', key: key, target: ti, by: by });
+  }
+  function coexLand(ti) {
+    const amp = S.ampUp || (AMP_BTN && buff('amplifyCurse'));
+    if (amp) { S.ampUp = false; if (AMP_BTN) delete S.buffs.amplifyCurse; }
+    if (!(ti === 1 && coeFromOthers) && debuff(ti, 'coe')) curseOff(ti, 'curseOfElements', 'curseOfExhaustion');
+    T[ti].deb.coex = S.t + SPELLS.curseOfExhaustion.duration;
+    emit({ type: 'apply', key: 'curseOfExhaustion', target: ti, amp: amp || undefined });
+  }
+
   // ---------- the pet ----------
   // Its spell power is a share of yours plus Demonic Knowledge; it uses your hit chance and your crit chance.
   function makePet(key) {
@@ -610,17 +685,171 @@ export function createCombat(opts) {
     // 10%), or manaRegen where the data has no share (Felhunter); plus an equipped item's pet MP5 (Pimgib's Collar).
     const regenAdd = (WL.trinketEquipFx ? WL.trinketEquipFx(cfg) : []).reduce(function (a, q) { return a + (q.petMp5 && (!q.pet || q.pet === key) ? q.petMp5 / 5 : 0); }, 0);
     const regen = (pc.mp5PerOwnerInt != null ? pc.mp5PerOwnerInt * stats.int / 5 : pc.manaRegen || 0) + regenAdd;
-    return { key: key, c: pc, maxMana: maxMana, mana: maxMana, regen: regen, lastRegen: 0, lashReady: 0, swingReady: 0, gen: 0,
+    const maxHp = PH && WL.petMaxHealth ? WL.petMaxHealth(cfg, key, stats, build) : 0;   // sim v248: its health
+    return { key: key, c: pc, maxMana: maxMana, mana: maxMana, regen: regen, lastRegen: S ? S.t : 0, lashReady: 0, swingReady: 0,
+             gen: ++petSerial * 1000000,                  // a summoned demon never takes the events of the one before
              mode: 'follow', active: false, casting: null, target: 1,
-             range: pc.melee ? petMeleeRange : pc.spell.range };
+             range: pc.melee ? petMeleeRange : pc.spell.range,
+             maxHp: maxHp, hp: maxHp, hurt: false, fsUntil: 0 };
+  }
+  // Sim v248: you fight as another build (your demon died: without it; summoned: with it again), as the engine's rebuild.
+  function rebuild(b) {
+    build = b; stats = WL.computeStats(b, raceKey, cfg); table = WL.buildSpellTable(b, stats, cfg);
+    if (S) S.mana = Math.min(S.mana, stats.maxMana);
+  }
+  function petHpPct() { return P && P.maxHp > 0 ? 100 * P.hp / P.maxHp : 0; }
+  function petHurt(amt, src) {                             // src: 'taken' (fight.petDmgTaken) | 'link' (Soul Link)
+    if (!P || !(P.maxHp > 0) || !(amt > 0)) return;
+    P.hp -= amt; P.hurt = true;
+    emit({ type: 'petHurt', amount: amt, src: src });
+    if (P.hp <= 0) petDie();
+  }
+  function petHeal(amt, src, extra) {
+    if (!P || !(P.hp < P.maxHp) || !(amt > 0)) return 0;
+    const b = P.hp; P.hp = Math.min(P.maxHp, P.hp + amt);
+    emit(Object.assign({ type: 'petHeal', amount: P.hp - b, src: src }, extra));
+    return P.hp - b;
+  }
+  // Soul Link: "30% of all damage taken by the caster is taken by your Demon instead" - taken is what you took after Molten
+  // Skin and Soul Link; the demon takes the raw damage x 30% (a Felhunter less with Master Demonologist: it is Magic).
+  function petLink(taken) {
+    if (!P || !stats.petActive || !(tv('soulLink') > 0) || !(taken > 0)) return;
+    let amt = taken / selfTakenMult() * tv('soulLink', 'toPetPct') / 100;
+    if (P.key === 'felhunter') amt *= 1 - tv('masterDemonologist', 'schoolPct') / 100;
+    petHurt(amt, 'link');
+  }
+  function petDie() {
+    const from = P.key;
+    P.hp = 0; S.petDeaths++;
+    emit({ type: 'petDeath', key: from });
+    if (S.channel && S.channel.funnel) funnelStop('dead');
+    P.active = false; P.gen++; P.casting = null;
+    P = null;
+    if (!noPetBuild) { noPetBuild = JSON.parse(JSON.stringify(BUILD0)); noPetBuild.pet = null; }
+    rebuild(noPetBuild);                                   // Soul Link, Demonic Knowledge, Master Demonologist end
+    if (RESUMMON) S.petDown = from;
+  }
+  // The summon of your dead demon now: { key, castTime, cost, felDomination } (null: nothing to summon).
+  function summonInfo() {
+    const to = S.petDown;
+    if (!to || !PS) return null;
+    const fd = tv('felDomination') > 0 && ready('felDomination'), ms = tv('masterSummoner');
+    const red = (fd ? PS.felDom.costRedPct : 0) + (ms ? PS.masterSummoner.costRedPct[ms - 1] : 0);
+    const cost = WL.WARLOCK_BASE_60.mana * (PS.summonCostPctBase[to] || 100) / 100 * Math.max(0, 1 - red / 100);
+    const castT = Math.max(0, PS.summonCast - (fd ? PS.felDom.castRed : 0) - (ms ? PS.masterSummoner.castRed[ms - 1] : 0)) / hasteFactor();
+    return { key: to, castTime: castT, cost: cost, felDomination: fd };
+  }
+  function startSummon() {
+    const sm = summonInfo(), id = ++inst;
+    S.petDown = null;
+    if (sm.felDomination) { S.cds.felDomination = S.t + PS.felDom.cd; emit({ type: 'used', name: 'Fel Domination' }); }
+    S.mana -= sm.cost; res.track.spent += sm.cost;
+    if (S.mana < res.track.minMana) res.track.minMana = S.mana;
+    if (sm.cost > 0) S.lastSpend = S.t;                    // paid when the cast starts (as the engine does)
+    S.presses.push({ t: S.t, k: 'summon' });
+    S.gcdStart = S.t; S.gcdReady = S.t + gcd();
+    emit({ type: 'cast', key: 'summon', target: S.target, castTime: sm.castTime, channel: 0, pet: sm.key });
+    if (sm.castTime > EPS) {
+      S.cast = { key: 'summon', inst: id, target: S.target, start: S.t, end: S.t + sm.castTime, full: sm.castTime, hits: 0, cost: 0,
+                 summon: sm.key, paid: sm.cost, fd: sm.felDomination };
+      push({ t: S.cast.end, o: 1, type: 'castEnd', inst: id });
+    } else finishSummon(sm.key);
+    S.decideSeq = order++;
+  }
+  function finishSummon(to) {
+    rebuild(BUILD0);
+    P = makePet(to);
+    let ti = S.target;
+    if (!alive(ti)) for (let i = 1; i <= N; i++) if (alive(i)) { ti = i; break; }
+    P.target = ti; P.mode = 'attack';
+    S.summons++;
+    emit({ type: 'summon', key: to });
+    syncPet(lastCtx);                                      // it attacks at once (once in range)
+  }
+  // The healing you are given and the regeneration ticks due in the next `span` seconds (as the engine's healsDue).
+  function healsDue(span) {
+    const from = Math.max(fightTime(S.t), 0), until = from + span;
+    return (HEAL ? HEAL.amt * (Math.floor((until + EPS) / HEAL.every) - Math.floor((from + EPS) / HEAL.every)) : 0) +
+      (RGN ? RGN.amt * Math.max(0, Math.floor(((linear ? Math.min(until, linear) : until) + EPS) / RGN.tick) - Math.floor((from + EPS) / RGN.tick)) : 0);
+  }
+  function funnelWhy() {                                   // why Health Funnel cannot start now (null = it can), moving aside
+    if (!HFN || !table.healthFunnel) return 'unknown';
+    if (!P || !(P.maxHp > 0)) return 'noPet';
+    if (!IHF.any && P.hp >= P.maxHp - EPS) return 'petFull';
+    const n = Math.round(HFN.duration / HFN.tickEvery);
+    if (!(S.health + healsDue(HFN.duration) > (HFN.healthCost + HFN.healthPerTick * n) * IHF.cost)) return 'health';
+    return null;
+  }
+  function startFunnel() {
+    const n = Math.round(HFN.duration / HFN.tickEvery), up = HFN.healthCost * IHF.cost, id = ++inst, r = row('healthFunnel');
+    S.presses.push({ t: S.t, k: 'healthFunnel' });
+    S.gcdStart = S.t; S.gcdReady = S.t + gcd();
+    loseHealth(up);
+    r.casts++; r.landed++;
+    S.channel = { key: 'healthFunnel', inst: id, target: S.target, snap: { castMult: 1 }, start: S.t, end: S.t + HFN.duration, ticks: n, done: 0, funnel: true };
+    emit({ type: 'cast', key: 'healthFunnel', target: S.target, castTime: 0, channel: HFN.duration, health: up });
+    for (let i = 1; i <= n; i++) push({ t: S.t + i * HFN.tickEvery, o: 0, type: 'chanTick', key: 'healthFunnel', inst: id, i: i - 1 });
+    S.decideSeq = order++;
+  }
+  function funnelTick(ev, c) {
+    const per = HFN.healthPerTick * IHF.cost;
+    if (!P) { funnelStop('dead'); return; }
+    if (S.health <= per) { funnelStop('health'); return; }
+    loseHealth(per);
+    const got = petHeal(HFN.healTick * IHF.heal, 'funnel', { key: 'healthFunnel', health: per });
+    const th = got * 0.5 * HFN.threatPct / 100 * IHF.threat * THREAT_ALL, r = row('healthFunnel');
+    r.ticks++; r.threat += th; res.threat += th;
+    c.done = ev.i + 1; c.tickAt = S.t;
+    if (ev.i === c.ticks - 1) { S.channel = null; S.chanFree = S.t + CED; return; }
+    if (P.hp >= P.maxHp - EPS) funnelStop('full');
+  }
+  function funnelStop(why) {
+    S.channel = null;
+    emit({ type: 'interrupt', key: 'healthFunnel', reason: why, channel: true });
+    S.decideSeq = order++;
+  }
+  // Soul Harvesting: is an add dying now, waiting for your Drain Soul?
+  function harvestDue() { return !!SH && S.fightStart !== null && !S.over && fightTime(S.t) >= S.shNext - EPS; }
+  function harvestCast() {
+    const cost = effectiveCost('drainSoul'), g = gcd();
+    do S.shNext += SH.every; while (S.shNext <= fightTime(S.t) + EPS);   // adds that died while you were busy are not caught up
+    S.shDue = false;
+    S.mana -= cost; res.track.spent += cost;
+    if (S.mana < res.track.minMana) res.track.minMana = S.mana;
+    if (cost > 0) S.lastSpend = S.t;                       // a channel spends when it starts
+    row('drainSoul').casts++;
+    S.presses.push({ t: S.t, k: 'drainSoul' });
+    S.gcdStart = S.t; S.gcdReady = S.t + g;
+    emit({ type: 'cast', key: 'drainSoul', target: S.target, castTime: 0, channel: 0, harvest: true });
+    push({ t: S.t + g, o: 0, type: 'soulHarvest' });     // the add dies as the global cooldown ends
+    S.decideSeq = order++;
+  }
+  // The boss hits the tank: Fire Shield (see FS).
+  function tankHit() {
+    if (!P || P.key !== 'imp' || !(P.fsUntil > S.t + EPS)) return;
+    let ti = 1;
+    if (!alive(ti)) for (let i = 1; i <= N; i++) if (alive(i)) { ti = i; break; }
+    if (!alive(ti)) return;
+    let amt = FS.dmg * FS_K * petMult(FS.school, ti);
+    amt *= petResRoll(petRes(FS.school, 'fireShield', ti), R.tank);
+    const r = row(rowKey(ti, 'pet:fireShield'));
+    r.casts++; r.landed++;
+    deal('pet:fireShield', amt, false, false, ti, { pet: true, school: FS.school });
+  }
+  function fireShieldCast() {                              // the Imp's next action is taken care of
+    if (P.mana < FS.cost) { if (P.regen > 0) petEvent(S.t + Math.max(0.1, (FS.cost - P.mana) / P.regen), 2, 'petAct'); return true; }
+    P.mana -= FS.cost; P.fsUntil = S.t + FS.duration;
+    emit({ type: 'petCast', key: 'pet:fireShield', castTime: 0 });
+    petEvent(S.t + FS.gcd, 2, 'petAct');
+    return true;
   }
   function petRegen() { P.mana = Math.min(P.maxMana, P.mana + P.regen * (S.t - P.lastRegen)); P.lastRegen = S.t; }   // sim v209: P.regen (makePet)
   function petSchool() { return build.pet === 'imp' ? 'fire' : 'shadow'; }
-  function petMult(school) {
+  function petMult(school, ti) {
     let m = (1 + tv('unholyPower', 'petDmgPct') / 100) * stats.mult.all;
     if (COMMAND) m *= 1 + COMMAND.value / 100;                                                          // Orc, patch of 2026-10-26
     if ((build.pet === 'succubus' && school === 'shadow') || (build.pet === 'imp' && school === 'fire')) m *= 1 + tv('masterDemonologist', 'schoolPct') / 100;
-    if (school !== 'physical' && debuff(P.target, 'coe')) m *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
+    if (school !== 'physical' && debuff(ti != null ? ti : P.target, 'coe')) m *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
     return m;
   }
   function warlockSpNow() { return (stats.sp + potSp()) * (buff('bloodFury') ? 1 + racialOf('cooldown').spPct / 100 : 1); }
@@ -641,9 +870,9 @@ export function createCombat(opts) {
   // Penetration). R.pet rolls only while resistance is left. Firebolt binary; Lash of Pain and Demonic Brand partial.
   const petResCache = {};
   function petRes(school, pk, ti) { const coe = debuff(ti, 'coe'), k = school + (coe ? 1 : 0) + pk; return petResCache[k] || (petResCache[k] = WL.petResist(cfg, school, coe, pk)); }
-  function petResRoll(pr) {
+  function petResRoll(pr, rng) {                          // rng: R.pet, or R.tank for Fire Shield (sim v248)
     if (pr.dist.length < 2 && !pr.dist[0].pct) return 1;   // sim v207: a single 75% step still counts
-    const x = R.pet(); let acc = 0;
+    const x = (rng || R.pet)(); let acc = 0;
     for (let i = 0; i < pr.dist.length; i++) { acc += pr.dist[i].p; if (x < acc || i === pr.dist.length - 1) return 1 + pr.dist[i].pct / 100; }
     return 1;
   }
@@ -683,6 +912,7 @@ export function createCombat(opts) {
     if (!P.c.spell || (S.t >= endAt() - EPS)) return;
     petRegen();
     const sp = P.c.spell;
+    if (FS && P.key === 'imp' && P.fsUntil <= S.t + EPS && fireShieldCast()) return;   // sim v248: Fire Shield on the tank
     if (sp.cd && P.lashReady > S.t + EPS) { petEvent(P.lashReady, 2, 'petAct'); return; }
     if (P.mana < sp.cost) { if (P.regen > 0) petEvent(S.t + Math.max(0.1, (sp.cost - P.mana) / P.regen), 2, 'petAct'); return; }   // its own regen (sim v209)
     P.mana -= sp.cost;
@@ -859,6 +1089,7 @@ export function createCombat(opts) {
   // later hit of the same cast, never further than its full length from now; a channel loses a quarter of its full
   // length. Intensity (Destruction spells), Fel Concentration (the drains) and Concentration Aura protect: one roll.
   function takeHit() {
+    if (!S.channel && S.cast && S.cast.key === 'summon') return;   // sim v248: a summon is not pushed back (no roll either)
     const c = S.channel, key = c ? c.key : S.cast && S.t < S.cast.end - EPS ? S.cast.key : null;   // not a cast ending right now
     if (!key) return;
     let protect = AURA_PUSH;
@@ -889,7 +1120,10 @@ export function createCombat(opts) {
     if ((S.cast || S.channel) && reason === 'moving') res.track.interrupts++;
     if (S.cast) {
       const key = S.cast.key;
-      if (table[key].cd) delete S.cds[key];              // nothing was cast: no cooldown, no cost
+      if (key === 'summon') {                            // sim v248: the summon's mana back, the demon still to summon
+        S.mana = Math.min(stats.maxMana, S.mana + S.cast.paid); S.petDown = S.cast.summon;
+        if (S.cast.fd) delete S.cds.felDomination;
+      } else if (table[key] && table[key].cd) delete S.cds[key];   // nothing was cast: no cooldown, no cost
       if (S.cast.precast && S.precastKey === key) { S.precastKey = null; emit({ type: 'precast', key: null }); }   // it never landed
       S.cast = null;
       S.mana = Math.min(S.mana, stats.maxMana);
@@ -994,6 +1228,7 @@ export function createCombat(opts) {
   function racialDue(key, fill) {
     const cd = racialOf('cooldown');
     if (!cd || !ready('racial') || key === 'baneOfHavoc' || !(table[key] || key === 'lifeTap')) return false;
+    if (key === 'healthFunnel' || key === 'drainSoul') return false;   // sim v248: the engine casts them before its racial rule
     if (key === 'lifeTap' || SPELLS[key].kind === 'utility') return boomDue() && (cd !== EUREKA || eurekaPopOk(key)) && racialOk(key, false);   // sim v237: popForBoom
     if (cd === EUREKA && !eurekaPopOk(key)) return false;
     let mana = S.mana, health = S.health;                            // after the mana items the press would use (useManaItems)
@@ -1132,7 +1367,7 @@ export function createCombat(opts) {
       if (c.healthCost) {                                            // Demonic Rune: 800 health (less with Molten Skin / Soul Link)
         const hc = Math.round(c.healthCost * selfTakenMult());
         if (S.health <= hc) return;
-        loseHealth(hc);
+        loseHealth(hc); petLink(hc);                             // sim v248: Soul Link's share to the demon
       }
       if (amt > miss) amt = miss;
       S.cds['cd:' + c.cdGroup] = S.t + c.cd; S.mana += amt;
@@ -1208,6 +1443,14 @@ export function createCombat(opts) {
   // Why this spell cannot be cast right now (null = it can), at your current target.
   function blocked(key, ctx) {
     if (key === 'amplifyCurse') return !tv('amplifyCurse') ? 'unknown' : !ready(key) ? 'cooldown' : null;
+    const moving = (ctx && ctx.moving) || forcedMove();
+    if (key === 'summon') {                                // sim v248
+      const sm = summonInfo();
+      if (!sm) return P ? 'petAlive' : 'noPet';
+      return S.mana < sm.cost - 1e-6 ? 'mana' : moving && sm.castTime > EPS ? 'moving' : null;
+    }
+    if (key === 'drainSoul' && table.drainSoul) return !harvestDue() ? 'noAdd' : moving ? 'moving' : S.mana < effectiveCost(key) - 1e-6 ? 'mana' : null;
+    if (key === 'healthFunnel' && table.healthFunnel) return funnelWhy() || (moving ? 'moving' : null);
     const s = SPELLS[key], e = table[key], ti = S.target;
     if (!e) return 'unknown';
     if (key === 'baneOfHavoc') return !alive(ti) ? 'dead' : S.mana < e.cost - 1e-6 ? 'mana' : distanceTo(ti, ctx) > e.range + EPS ? 'range' : null;
@@ -1230,6 +1473,16 @@ export function createCombat(opts) {
     // Extra Wrack ticks waiting at this moment (heldX): unless this press cuts the channel at its tick (ctx.cutAtTick: the
     // check and the hint say so), they and what follows them happen first, as in the engine, which did not cut there.
     if (!(ctx && ctx.cutAtTick)) flushHeld();
+    // Sim v248: Drain Soul on a dying add, a summon, Health Funnel - the engine does them in its decision before its walk
+    // and its cooldown rules (after the mana items).
+    if (key === 'drainSoul' || key === 'summon' || key === 'healthFunnel') {
+      useManaItems();
+      const why0 = blocked(key, ctx);
+      if (why0) return fail(key, why0);
+      if (S.channel) interrupt('clipped');
+      if (key === 'drainSoul') harvestCast(); else if (key === 'summon') startSummon(); else startFunnel();
+      return { ok: true };
+    }
     // The engine's decision: mana items first (not for Bane of Havoc, which it casts before them), then the cooldowns
     // right before a damaging cast you can pay for (even when it then Life Taps first).
     if (key !== 'baneOfHavoc') useManaItems();
@@ -1252,7 +1505,7 @@ export function createCombat(opts) {
     if (S.over) return fail(key, 'dead');
     if (key === 'racial') return useRacial();
     if (key === 'amplifyCurse') return useAmplify();
-    if (!table[key]) return fail(key, 'unknown');
+    if (!table[key] && key !== 'summon') return fail(key, 'unknown');
     const free = readyAt();
     if (free > S.t + EPS) {
       if (free - S.t <= QUEUE_WINDOW) { queued = { key: key }; return { ok: true, queued: true }; }
@@ -1321,18 +1574,32 @@ export function createCombat(opts) {
     // a Life Tap right after it regenerates. (A channel starts and ends at moments of its own, so it is either on or
     // off for the whole stretch from `from` to `to`.)
     if (SPI_REGEN > 0 && S.lastSpend !== -Infinity && !S.channel) {
-      const start = Math.max(from, S.lastSpend + FSR);
-      if (to > start) {
-        const gained = S.mana + SPI_REGEN * (to - start), cap = manaCap();
-        if (fighting) { res.track.spirit += Math.min(cap, gained) - Math.min(cap, S.mana); if (gained > cap) res.track.wasted += gained - Math.max(cap, S.mana); }
-        S.mana = Math.min(cap, gained);
-      }
+      const u = SH ? S.buffs.soulHarvest : null;           // sim v248: split where Soul Harvest ends (it starts only at an event)
+      if (u != null && u > from + EPS && u < to - EPS) { spiritRegen(from, u, fighting); spiritRegen(u, to, fighting); }
+      else spiritRegen(from, to, fighting);
     }
     S.t = to;
+    if (SH && !S.shDue && harvestDue()) { S.shDue = true; emit({ type: 'addDue' }); }   // sim v248: an add starts dying
     if (linear) {
       const ft = fightTime(S.t), pct = scheduledPct(ft);
       for (let i = 1; i <= N; i++) { if (!scheduled(i)) continue; T[i].hpPct = pct; if (timed) T[i].health = T[i].maxHealth * pct / 100; }
     }
+  }
+
+  // Spirit over [a, b]. Under Soul Harvest (sim v248) castRegenPct of it also inside the 5-second rule (at most 100%), and all
+  // of it x (1 + regenPct).
+  function spiritRegen(a, b, fighting) {
+    const start = Math.max(a, S.lastSpend + FSR);
+    let add = 0;
+    if (SH && S.buffs.soulHarvest != null && S.buffs.soulHarvest > a + EPS) {
+      const inside = Math.min(b, start);
+      if (inside > a) add += SPI_REGEN * SH.mult * Math.min(100, SH.cast) / 100 * (inside - a);
+      if (b > start) add += SPI_REGEN * SH.mult * (b - start);
+    } else if (b > start) add = SPI_REGEN * (b - start);
+    if (!(add > 0)) return;
+    const gained = S.mana + add, cap = manaCap();
+    if (fighting) { res.track.spirit += Math.min(cap, gained) - Math.min(cap, S.mana); if (gained > cap) res.track.wasted += gained - Math.max(cap, S.mana); }
+    S.mana = Math.min(cap, gained);
   }
 
   // ---------- a boss fight (js/boss.js); nothing else calls these ----------
@@ -1392,6 +1659,7 @@ export function createCombat(opts) {
       const c = S.cast;
       if (!c || c.inst !== ev.inst) return;
       S.cast = null;
+      if (c.key === 'summon') { finishSummon(c.summon); return; }   // sim v248
       if (c.precast && S.fightStart === null) {            // a precast lands: the fight begins now, and the pet starts with it
         S.precastKey = c.key;
         emit({ type: 'precast', key: c.key });
@@ -1429,6 +1697,7 @@ export function createCombat(opts) {
       const c = S.channel;
       if (!c || c.inst !== ev.inst) return;              // stopped
       if (ev.t > c.end + EPS) return;                    // cut off by a hit; the channel's end closes it
+      if (c.funnel) { funnelTick(ev, c); return; }       // sim v248: Health Funnel
       if (SPELLS[ev.key].aoe) aoeTick(ev.key, ev.i, c.target); else periodicTick(ev.key, c.snap, ev.i, c.target, false, true);
       c.done = ev.i + 1; c.tickAt = S.t;
       if (!S.over && S.channel === c && ev.i === (c.ticks || table[ev.key].ticks) - 1) { S.channel = null; S.chanFree = S.t + CED; syncWrack(); }
@@ -1449,6 +1718,15 @@ export function createCombat(opts) {
       if (build.sacrifice === 'voidwalker') S.mana = Math.min(stats.maxMana, S.mana + stats.maxMana * SAC.voidwalker.manaPct / 100);
       else gainHealth(stats.maxHealth * SAC.felhunter.healthPct / 100);
       if (ev.again) push({ t: ev.t + SAC.every, o: 0, type: 'sacTick', again: true });
+    } else if (ev.type === 'petHurt') {                 // sim v248: the damage your demon takes (fight.petDmgTaken)
+      if (P) petHurt(PDT * (P.key === 'voidwalker' ? 1 - tv('masterDemonologist', 'schoolPct') / 100 : 1), 'taken');
+      push({ t: S.t + 1, o: 0, type: 'petHurt' });
+    } else if (ev.type === 'tankHit') {                 // sim v248: the boss hits the tank (Fire Shield)
+      tankHit();
+      push({ t: S.t + FS_EVERY, o: 1, type: 'tankHit' });
+    } else if (ev.type === 'soulHarvest') {             // sim v248: the add dies under your Drain Soul
+      S.buffs.soulHarvest = S.t + SH.dur;
+      emit({ type: 'harvest' });
     } else if (ev.type === 'petAct') {
       if (P && P.active && ev.gen === P.gen) petAct();
     } else if (ev.type === 'petLand') {
@@ -1478,6 +1756,17 @@ export function createCombat(opts) {
   // v233, a player's reaction time), so these steps begin then. Your own presses wait for nothing.
   const CED = Math.max(0, (cfg.fight.channelEndDelayMs || 0) / 1000);
   function freeAt() { return Math.max(S.gcdReady, S.busyEnd, S.chanFree); }
+  // Sim v248: at moment t the engine's decision acts before its walk - Drain Soul on a dying add (not while moving), or the
+  // summon of your dead demon (a cast bar not while moving nor into the next movement phase). Its walk ("Activate trinket")
+  // does not run then.
+  function beforeWalk(t) {
+    if (SH && S.fightStart !== null && fightTime(t) >= S.shNext - EPS && !forcedMove(t)) return true;
+    if (!S.petDown) return false;
+    const sm = summonInfo();
+    if (!sm || !(sm.castTime > EPS) || !MOVE) return !!sm;
+    const ft = fightTime(t);
+    return !forcedMove(t) && !(ft >= 0 && ft + sm.castTime > (Math.floor((ft + EPS) / MOVE.every) + 1) * MOVE.every + EPS);
+  }
   function idleWalkAt(now) {
     const busy = !!(S.cast || S.channel);
     if (S.wasBusy && !busy) S.busyEnd = S.t;
@@ -1486,7 +1775,7 @@ export function createCombat(opts) {
     if ((!walk && !MANA_ITEMS.length) || busy || S.over || S.fightStart === null) return Infinity;
     const free = freeAt();
     if (S.idleBase !== free) { S.idleBase = free; S.idleNext = free; }
-    while (S.idleNext <= now + EPS && !(walk && TRK.some(function (x) { return trAplOk(x, S.idleNext); })) && !itemMaybe(S.idleNext)) S.idleNext += 0.1;   // the engine's steps
+    while (S.idleNext <= now + EPS && !(walk && !beforeWalk(S.idleNext) && TRK.some(function (x) { return trAplOk(x, S.idleNext); })) && !itemMaybe(S.idleNext)) S.idleNext += 0.1;   // the engine's steps
     return S.idleNext;
   }
   function update(now, ctx) {
@@ -1512,7 +1801,7 @@ export function createCombat(opts) {
       } else if (idleAt <= now + EPS && idleAt <= endAt() + EPS) {
         advance(idleAt);
         if (S.t < endAt() - EPS) useManaItems();         // the engine's decide: mana items, then the walk
-        aplWalk(null);
+        if (!beforeWalk(S.t)) aplWalk(null);
         S.idleNext = idleAt + 0.1;
       } else break;
     }
@@ -1562,14 +1851,14 @@ export function createCombat(opts) {
     // from the fight's start here (before it: from now).
     const off = check ? 0 : S.fightStart === null ? at : S.fightStart;
     const shift = function (o) { const r = {}; for (const k in o) r[k] = o[k] == null ? o[k] : o[k] - off; return r; };
-    const landing = c && table[c.key].ticks && SPELLS[c.key].kind !== 'channel' ? { key: c.key, target: c.target, left: SPELLS[c.key].duration } : null;
+    const landing = c && table[c.key] && table[c.key].ticks && SPELLS[c.key].kind !== 'channel' ? { key: c.key, target: c.target, left: SPELLS[c.key].duration } : null;
     function leftOn(ti, key) {
       if (landing && landing.key === key && landing.target === ti) return landing.left;
       const d = T[ti].dots[key];
       return d && d.expires > at + EPS ? d.expires - at : 0;
     }
     const buffs = Object.assign({}, S.buffs);
-    ['coe', 'isb', 'brand'].forEach(function (k) { if (T[boss].deb[k] != null) buffs[k] = T[boss].deb[k]; });
+    ['coe', 'isb', 'brand', 'coex'].forEach(function (k) { if (T[boss].deb[k] != null) buffs[k] = T[boss].deb[k]; });   // coex: sim v248
     if (c && c.key === 'soulFire') delete buffs.decimation;
     if (c && isSB(c.key)) delete buffs.shadowTrance;
     const havoc = S.havoc && S.havoc.expires > at + EPS && !T[S.havoc.target].dead ? S.havoc.target : 0;
@@ -1607,7 +1896,9 @@ export function createCombat(opts) {
       freeManaLevel: function () { let lv = 0; MANA_ITEMS.forEach(function (c) { if (itemReady(c)) lv = Math.max(lv, stats.maxMana - itemAmt(c)); }); return lv; },
       // The sim's fsr condition (v161): seconds since you last spent mana. A cast bar still running spends at its end.
       lastSpend: (c && c.cost > 0 ? c.end : S.lastSpend) - off, spendAt: null,
-      trinketReady: function () { return TRK.some(function (x) { return trAplOk(x, at); }); }   // "Activate trinket" (sim v191)
+      trinketReady: function () { return TRK.some(function (x) { return trAplOk(x, at); }); },   // "Activate trinket" (sim v191)
+      petHpPct: petHpPct,                                  // sim v248: your demon's health % (0 without one)
+      ownCoe: function () { const e = T[boss].deb.coe; return !coeFromOthers && e != null && e > at + EPS; }   // sim v248: your own Curse of the Elements
     };
     const made = forcedMove(at) || !!(lastCtx && lastCtx.forced), ft = fightTime(at);
     function fits(k) {                                     // made to move: only instants, and no cast that runs into the next phase
@@ -1625,6 +1916,22 @@ export function createCombat(opts) {
       const heals = (HEAL ? HEAL.amt * (Math.floor((until + EPS) / HEAL.every) - Math.floor((from + EPS) / HEAL.every)) : 0) +
         (RGN ? RGN.amt * Math.max(0, Math.floor(((linear ? Math.min(until, linear) : until) + EPS) / RGN.tick) - Math.floor((from + EPS) / RGN.tick)) : 0);   // sim v238
       return S.health + heals > selfTick(k) * table[k].ticks;
+    }
+    // Sim v248: the engine's decision before its walk - Drain Soul on a dying add, then the summon of a dead demon (each with a
+    // Life Tap first when the mana is short).
+    if (!walk) {
+      const due = !!SH && S.fightStart !== null && ft >= S.shNext - EPS;
+      if (due && !made) {
+        const dc = effectiveCost('drainSoul');
+        if (mana >= dc - 1e-6) return { key: 'drainSoul', target: boss, action: null, racial: false, why: 'harvest' };
+        if (stats.maxMana >= dc && canTap()) return { key: 'lifeTap', target: boss, action: null, racial: false, why: 'mana', need: 'drainSoul' };
+      }
+      const sm = summonInfo();
+      const smFits = sm && !(sm.castTime > EPS && (made || (MOVE && ft >= 0 && ft + sm.castTime > (Math.floor((ft + EPS) / MOVE.every) + 1) * MOVE.every + EPS)));
+      if (sm && smFits && view.remaining > sm.castTime + 1) {
+        if (mana >= sm.cost - 1e-6) return { key: 'summon', target: boss, action: null, racial: false, why: 'summon' };
+        if (canTap()) return { key: 'lifeTap', target: boss, action: null, racial: false, why: 'mana', need: 'summon' };
+      }
     }
     const list = WL.effectiveRotation(build, { fight: { multiDot: standing.length > 1, targets: standing.length } });
     view.dotWorth = function (key, ti) { return dotWorth(key, ti); };
@@ -1664,7 +1971,7 @@ export function createCombat(opts) {
       }
       return hitChance() * amt * expVuln(s.school, ti, s.kind === 'channel', k) * expCrit(e.critPct, e.critMult);
     }
-    const NOT_ALT = { bane: 1, baneOfAgony: 1, corruption: 1, siphonLife: 1, immolate: 1, multiDot: 1, curseOfElements: 1, lifeTapPet: 1, lifeTapBelow: 1, lifeTapNeed: 1,
+    const NOT_ALT = { bane: 1, baneOfAgony: 1, corruption: 1, siphonLife: 1, immolate: 1, multiDot: 1, curseOfElements: 1, curseOfExhaustion: 1, healthFunnel: 1, lifeTapPet: 1, lifeTapBelow: 1, lifeTapNeed: 1,
                       swapToImp: 1, swapToSuccubus: 1, shadowBoltSpread: 1, isbUpkeep: 1, deathCoilFinisher: 1 };
     function altBelow(idx) {
       for (let i = (idx == null ? -1 : idx) + 1; i < list.length; i++) {
@@ -1765,6 +2072,7 @@ export function createCombat(opts) {
       const k = a.pick(view);
       if (k === 'trinket:use') { if (walk && !walk.pick) useTrinketsApl(); continue; }   // "Activate trinket": off the GCD, the list goes on
       if (k === 'lifeTap' && !canTap()) continue;          // a Life Tap the list would like but has no health for
+      if (k === 'healthFunnel' && funnelWhy()) continue;   // sim v248: a demon to heal and your health for the whole channel
       if (k && table[k] && needsTarget(k) && immuneTo(standing[(view.nextTarget || 1) - 1] || boss, SPELLS[k].school)) continue;   // nothing she is immune to
       if (k && table[k] && fits(k) && affordable(k)) found = { key: k, target: standing[(view.nextTarget || 1) - 1] || boss, action: list[i], racial: false };
     }
@@ -1787,6 +2095,7 @@ export function createCombat(opts) {
     if (mana < effectiveCost(found.key) - 1e-6) return stats.maxMana < effectiveCost(found.key) || !canTap() ? null : tap;   // no health for the tap: it waits for a heal
     // The race's cooldown by the engine's rule (sim v212, its round 248: without Bane of Doom after the opener, Blood Fury
     // also after an Amplify Curse Bane's strongest ticks begin; Eureka! only before a long direct cast or channel).
+    if (found.key === 'healthFunnel') return found;        // sim v248: no cooldowns before it (the engine starts it first)
     const fa = WL.actionOf(found.action, build), rc = racialOf('cooldown');
     found.racial = SPELLS[found.key].kind === 'utility' ? racialDue(found.key, false)   // sim v237: a curse in Doom's explosion
       : !!rc && view.ready('racial') && (rc !== EUREKA || eurekaPopOk(found.key)) && racialOk(found.key, ACT_HASFILL ? !!(fa && (fa.filler || fa.preFiller)) : null);
@@ -1805,7 +2114,15 @@ export function createCombat(opts) {
     setRemaining: function (fn) { REM_GUESS = fn; },
     // You take one hit now (a scripted fight's own hits; the same rule as config.fight.hitEvery).
     hit: function () { if (!S.over && S.fightStart !== null) takeHit(); },
-    stats: stats, table: table, spells: SPELLS, build: build, raceKey: raceKey, targetCount: N,
+    // stats, table and build change while your demon is dead (sim v248): always read them from here.
+    get stats() { return stats; }, get table() { return table; }, get build() { return build; },
+    spells: SPELLS, raceKey: raceKey, targetCount: N,
+    // Sim v248: your demon's health ({ hp, max }, null without a demon out), the dead demon you can summon again, the
+    // summon's cast time and cost, and whether a Soul Harvesting add is dying.
+    petHealth: function () { return P && P.maxHp > 0 ? { hp: Math.max(0, P.hp), max: P.maxHp } : null; },
+    get petDown() { return S.petDown; },
+    summonInfo: function () { return summonInfo(); },
+    harvestDue: function () { return harvestDue(); },
     get state() { return S; },
     get result() { return res; },
     get queuedKey() { return queued ? queued.key : null; },
@@ -1861,20 +2178,25 @@ export const ACTION_SPELLS = {
   shadowTrance: ['shadowBolt'], isbUpkeep: ['shadowBolt'], shadowBoltSpread: ['shadowBolt'], shadowBolt: ['shadowBolt'],
   lifeTapPet: ['lifeTap'], lifeTapBelow: ['lifeTap'], lifeTapNeed: ['lifeTap'],
   wrack: ['wrack'], wrackDots: ['wrack'], incinerate: ['incinerate'], drainLife: ['drainLife'],
-  hellfire: ['hellfire'], rainOfFire: ['rainOfFire']
+  hellfire: ['hellfire'], rainOfFire: ['rainOfFire'],
+  curseOfExhaustion: ['curseOfExhaustion'], healthFunnel: ['healthFunnel']   // sim v248
 };
-// Drain Soul is not used. Sim v248: Health Funnel (your demon has no health here) and Curse of Exhaustion (no ready build
-// has the talent; its rule that it takes your Curse of the Elements off is not ported) are not playable here either.
-const NOT_ON_BAR = { drainSoul: true, healthFunnel: true, curseOfExhaustion: true };
+// Sim v248 (Xn, 2026-12-09: "do all of them"): Health Funnel and the Summon key for a build with a demon, Curse of Exhaustion
+// with its talent (the spell table has it then), Drain Soul only while Soul Harvesting adds die (it is not used otherwise).
+// On the bar by themselves only when they matter: Health Funnel and Summon when your demon takes damage
+// (fight.petDmgTaken), Drain Soul with the adds. cfg: the fight's settings (optional).
+function harvestOn(cfg, build) { return !!(cfg && cfg.fight && cfg.fight.soulHarvestEvery > 0 && build.talents && build.talents.soulHarvesting > 0); }
+function onBook(key, build, cfg) { return key === 'drainSoul' ? harvestOn(cfg, build) : key === 'healthFunnel' ? !!build.pet : true; }
 
 // What the spellbook shows: every spell this character can cast, then the race's cooldown and Amplify Curse when
 // they are there. Ordered by their usual slot, then by name.
-export function bookSpells(build, table, race, names) {
-  const keys = Object.keys(table).filter(function (k) { return !NOT_ON_BAR[k]; });
+export function bookSpells(build, table, race, names, cfg) {
+  const keys = Object.keys(table).filter(function (k) { return onBook(k, build, cfg); });
   function place(k) { return HOME[k] ? HOME[k][0] : 99; }
   keys.sort(function (a, b) { return place(a) - place(b) || String(names(a)).localeCompare(String(names(b))); });
   if (race.racials.some(function (r) { return r.effect === 'cooldown'; })) keys.push('racial');
   if (build.talents && build.talents.amplifyCurse) keys.push('amplifyCurse');
+  if (build.pet) keys.push('summon');                     // sim v248
   return keys;
 }
 
@@ -1884,7 +2206,7 @@ export function bookSpells(build, table, race, names) {
 const HOME = {
   curseOfElements: [0], searingPain: [1], shadowBolt: [2], immolate: [3], corruption: [4], baneOfAgony: [5], baneOfDoom: [6],
   deathCoil: [7], lifeTap: [8], soulFire: [9], drainLife: [10], racial: [11],
-  baneOfHavoc: [12], rainOfFire: [13], hellfire: [14],
+  baneOfHavoc: [12], rainOfFire: [13], hellfire: [14], curseOfExhaustion: [0],
   incinerate: [2], wrack: [2, 10], conflagrate: [1], shadowburn: [9, 7], siphonLife: [6, 7]
 };
 
@@ -1918,25 +2240,27 @@ export function earlyWindow(WL, build, key) {
 // First the spells of the build's priority list (plus Life Tap and the race's cooldown) take their own keys; those
 // whose key is taken fill the free slots from the left; then whatever else the build can cast, if its key is free.
 // own: { spell: slot } - places you chose yourself in "Edit bar"; they come before everything else.
-export function actionBarFor(build, table, race, slots, own) {
+export function actionBarFor(build, table, race, slots, own, cfg) {
   const bar = [];
   for (let i = 0; i < slots; i++) bar.push(null);
   const mine = own || {};
   const wanted = [];
-  function want(key) { if (wanted.indexOf(key) < 0 && (key === 'racial' || table[key])) wanted.push(key); }
+  function want(key) { if (wanted.indexOf(key) < 0 && (key === 'racial' || key === 'summon' || table[key])) wanted.push(key); }
   build.rotation.forEach(function (action) { actionSpells(build, action).forEach(want); });
   want('lifeTap');
   if (race.racials.some(function (r) { return r.effect === 'cooldown'; })) want('racial');
+  if (harvestOn(cfg, build)) want('drainSoul');            // sim v248
+  if (build.pet && cfg && cfg.fight && cfg.fight.petDmgTaken > 0) { want('healthFunnel'); want('summon'); }
 
   function home(key) {
     const places = mine[key] != null ? [mine[key]].concat(HOME[key] || []) : HOME[key] || [];
     for (let i = 0; i < places.length; i++) if (places[i] < slots && bar[places[i]] === null) { bar[places[i]] = key; return true; }
     return false;
   }
-  const castable = wanted.concat(Object.keys(table).filter(function (key) { return !NOT_ON_BAR[key]; }));
+  const castable = wanted.concat(Object.keys(table).filter(function (key) { return onBook(key, build, cfg); }));
   castable.forEach(function (key) { if (mine[key] != null && bar.indexOf(key) < 0 && mine[key] < slots && bar[mine[key]] === null) bar[mine[key]] = key; });
   const homeless = wanted.filter(function (key) { return bar.indexOf(key) < 0 && !home(key); });
   homeless.forEach(function (key) { const free = bar.indexOf(null); if (free >= 0) bar[free] = key; });
-  Object.keys(table).forEach(function (key) { if (!NOT_ON_BAR[key] && bar.indexOf(key) < 0) home(key); });
+  Object.keys(table).forEach(function (key) { if (onBook(key, build, cfg) && bar.indexOf(key) < 0) home(key); });
   return bar;
 }

@@ -35,6 +35,8 @@ function setClass(el, name, on) { if (el['_c' + name] !== on) { el['_c' + name] 
 // Buffs and debuffs that are not spells of their own: which picture and name to show.
 const AURA_INFO = {
   coe: { icon: 'curseOfElements', name: 'Curse of the Elements' },
+  coex: { icon: 'talent_curseOfExhaustion', name: 'Curse of Exhaustion' },
+  soulHarvest: { icon: 'talent_soulHarvesting', name: 'Soul Harvest' },
   isb: { icon: 'talent_improvedShadowBolt', name: 'Improved Shadow Bolt' },
   shadowTrance: { icon: 'shadowTrance', name: 'Shadow Trance' },
   decimation: { icon: 'talent_decimation', name: 'Decimation' },
@@ -55,7 +57,7 @@ function span(seconds) {
   return s >= 60 ? (Math.round(s / 6) / 10) + ' min' : s + ' sec';
 }
 const PET_KIND = { imp: 'Imp', succubus: 'Succubus', felhunter: 'Felhunter', voidwalker: 'Voidwalker' };
-const PET_ATTACK = { 'pet:firebolt': 'Firebolt', 'pet:lashOfPain': 'Lash of Pain', 'pet:melee': 'melee', 'pet:brand': 'Demonic Brand' };
+const PET_ATTACK = { 'pet:firebolt': 'Firebolt', 'pet:lashOfPain': 'Lash of Pain', 'pet:melee': 'melee', 'pet:brand': 'Demonic Brand', 'pet:fireShield': 'Fire Shield' };
 export const RACIAL_ICON = { 'Blood Fury': 'racial_bloodFury', 'Berserking': 'racial_berserking', 'Eureka!': 'racial_eureka' };
 
 export function createHud(WL, handlers) {
@@ -68,7 +70,8 @@ export function createHud(WL, handlers) {
     bar: byId('actionBar'), dps: byId('meterDps'), damage: byId('meterDamage'), time: byId('meterTime'), spells: byId('meterSpells'),
     buildLabel: byId('buildLabel'), sim: byId('meterSim'), threat: byId('meterThreat'),
     petFrame: byId('petFrame'), petSub: byId('petSub'), petManaFill: byId('petManaFill'), petManaText: byId('petManaText'),
-    petAttack: byId('btnPetAttack'), petFollow: byId('btnPetFollow'),
+    petHealthFill: byId('petHealthFill'), petHealthText: byId('petHealthText'),
+    petAttack: byId('btnPetAttack'), petFollow: byId('btnPetFollow'), petSummon: byId('btnPetSummon'),
     targetSub: byId('targetSub'), perDummy: byId('meterDummies'), perDummyLabel: byId('meterDummiesLabel')
   };
   let codes = ACTION_CODES.slice(), layout = null, slots = [], character = null, currentTarget = 1, lastCombat = null;
@@ -361,6 +364,7 @@ export function createHud(WL, handlers) {
   window.addEventListener('wheel', function (e) { take(e, wheelCombo(e)); }, { capture: true, passive: false });
   el.petAttack.addEventListener('click', function () { el.petAttack.blur(); handlers.onPet('attack'); });
   el.petFollow.addEventListener('click', function () { el.petFollow.blur(); handlers.onPet('follow'); });
+  el.petSummon.addEventListener('click', function () { el.petSummon.blur(); handlers.onPet('summon'); });
 
   // ---------- the character on screen ----------
   // c: { build, raceKey, stats, table, spells, bar: [spell keys], racial, dummyHealth, executePct }
@@ -433,7 +437,7 @@ export function createHud(WL, handlers) {
 
   // What a slot holds: a spell, the race's cooldown or Amplify Curse (put there from the spellbook).
   function slotName(key) { return key === 'racial' ? character.racial.name : key === 'amplifyCurse' ? 'Amplify Curse' : character.spells[key].name; }
-  function slotIcon(key) { return (key === 'racial' ? WL.ICONS[RACIAL_ICON[character.racial.name]] : key === 'amplifyCurse' ? WL.ICONS.talent_amplifyCurse : WL.ICONS[key]) || ''; }
+  function slotIcon(key) { return (key === 'racial' ? WL.ICONS[RACIAL_ICON[character.racial.name]] : key === 'amplifyCurse' ? WL.ICONS.talent_amplifyCurse : WL.ICONS[key]) || ''; }   // main.js puts Summon's (your demon's) and the talent icons into WL.ICONS
 
   // ---------- tooltips ----------
   function spellText(id) { const t = WL.SPELL_TEXT && WL.SPELL_TEXT[id]; return typeof t === 'string' ? tidy(t) : ''; }
@@ -475,7 +479,14 @@ export function createHud(WL, handlers) {
                        'On your action bar you press it yourself, before Bane of Agony. Not on your bar, it goes off by itself with Bane of Agony whenever it is ready, as the sim does.',
                        keyLine] };
     }
+    if (key === 'summon') {                                // your demon back after it died (sim v248: it can take damage)
+      const info = lastCombat && lastCombat.summonInfo ? lastCombat.summonInfo() : null, sp = c.spells.summon || { name: 'Summon' };
+      return { title: sp.name, right: '', rows: info ? [[info.cost > 0.5 ? whole(info.cost) + ' Mana' : '', ''], [info.castTime > 0.005 ? span(info.castTime) + ' cast' : 'Instant', '']] : [],
+               text: sp.id ? spellText(sp.id) : '',
+               notes: ['Only while your demon is dead: it comes back at your side with full health and mana.' + (c.build.talents && c.build.talents.felDomination ? ' Fel Domination is used with it when it is ready.' : ''), keyLine] };
+    }
     const e = c.table[key], s = c.spells[key];
+    if (!e || !s) return null;
     const cost = lastCombat ? lastCombat.cost(key) : e.cost, cast = lastCombat ? lastCombat.castTime(key) : e.cast;
     const rows = [[cost > 0.5 ? whole(cost) + ' Mana' : '', e.range ? e.range + ' yd range' : '']];
     rows.push([s.kind === 'channel' ? 'Channeled, ' + span(s.duration) : cast > 0.005 ? span(cast) + ' cast' : 'Instant', e.cd ? span(e.cd) + ' cooldown' : '']);
@@ -492,6 +503,13 @@ export function createHud(WL, handlers) {
     }
     if (s.selfDamage && lastCombat) notes.push('Every tick also burns you for ' + whole(lastCombat.selfTick(key)) + '. It stops by itself before a tick would kill you.');
     if (s.leech) notes.push('What it deals comes back to you as health.');
+    if (key === 'healthFunnel') {                          // what it gives your demon, and what it takes from you
+      const more = talentValue('improvedHealthFunnel', 'healPct') || 0, less = talentValue('improvedHealthFunnel', 'costRedPct') || 0;
+      if (s.healTick) notes.push({ text: 'For you: about ' + whole(s.healTick * (1 + more / 100)) + ' health to your demon every second' + (s.healthPerTick ? ', ' + whole(s.healthPerTick * (1 - less / 100)) + ' of yours each time' : '') + '.', yours: true });
+      notes.push('It stops by itself when your demon is at full health, or when your own health runs too low.');
+    }
+    if (key === 'curseOfExhaustion') notes.push('One curse each: it replaces your Curse of the Elements on that target (and the other way round). The slow changes no damage here.');
+    if (key === 'drainSoul' && lastCombat && lastCombat.harvestDue) notes.push('Here only for Soul Harvesting: when an add is dying (the banner says so), one press of Drain Soul finishes it and gives you Soul Harvest for 10 s.');
     if (s.threatMult && lastCombat) notes.push('Causes ' + (Math.round(lastCombat.threatMult(key) * 100) / 100) + ' times its damage as threat.');
     if (e.radius) notes.push('Hits every dummy within ' + e.radius + ' yd of ' + (e.range ? 'your target.' : 'you.'));
     notes.push(keyLine);
@@ -503,6 +521,11 @@ export function createHud(WL, handlers) {
     const c = character;
     if (c.spells[key]) return spellText(c.spells[key].id);
     if (key === 'coe') return c.spells.curseOfElements ? spellText(c.spells.curseOfElements.id) : '';
+    if (key === 'coex') return (c.spells.curseOfExhaustion ? spellText(c.spells.curseOfExhaustion.id) : '') || 'Slows the target. It changes no damage.';
+    if (key === 'soulHarvest') {
+      const cast = talentValue('soulHarvesting', 'castRegenPct'), more = talentValue('soulHarvesting', 'regenPct');
+      return 'An add died under your Drain Soul: ' + (more ? more + '% more ' : 'more ') + 'mana from Spirit' + (cast ? ', and ' + cast + '% of it while you are casting' : '') + '.';
+    }
     if (key === 'havoc') return c.spells.baneOfHavoc ? spellText(c.spells.baneOfHavoc.id) : '';
     if (key === 'isb') return talentText('improvedShadowBolt');
     if (key === 'shadowTrance') return 'Your next Shadow Bolt is instant.';
@@ -550,7 +573,7 @@ export function createHud(WL, handlers) {
     const list = Object.keys(t.dots).filter(function (k) { return combat.dotLeft(k, i) > 0; }).map(function (k) {
       return { key: k, icon: k, name: c.spells[k].name, text: seconds(combat.dotLeft(k, i)) };
     });
-    ['coe', 'isb'].forEach(function (k) { if (combat.debuff(i, k)) list.push({ key: k, icon: AURA_INFO[k].icon, name: AURA_INFO[k].name, text: seconds(t.deb[k] - S.t) }); });
+    ['coe', 'coex', 'isb'].forEach(function (k) { if (combat.debuff(i, k)) list.push({ key: k, icon: AURA_INFO[k].icon, name: AURA_INFO[k].name, text: seconds(t.deb[k] - S.t) }); });
     if (combat.debuff(i, 'brand') && t.brandCharges > 0) list.push({ key: 'brand', icon: AURA_INFO.brand.icon, name: AURA_INFO.brand.name, text: seconds(t.deb.brand - S.t), stack: 'x' + t.brandCharges });
     if (combat.havocOn() === i) list.push({ key: 'havoc', icon: 'baneOfHavoc', name: 'Bane of Havoc', text: seconds(S.havoc.expires - S.t) });
     return list;
@@ -618,16 +641,28 @@ export function createHud(WL, handlers) {
     const debuffs = aurasOn(combat, ti);
     auraList(el.debuffs, 'debuffs', debuffs);
     const buffs = (c.standing || []).map(function (b) {
-      return { key: b.key, icon: b.icon, name: b.name, text: '', desc: b.id ? spellText(b.id) : '', notes: [b.desc, b.from ? 'From: ' + b.from : ''] };
+      return { key: b.key, icon: b.icon, name: b.name, text: '', desc: (b.id ? spellText(b.id) : '') || b.text || '', notes: [b.desc, b.from ? 'From: ' + b.from : ''] };
     });
-    ['shadowTrance', 'decimation', 'bloodFury', 'berserking', 'eureka', 'amplifyCurse', 'snfShadow', 'snfFire'].forEach(function (k) {
+    ['shadowTrance', 'decimation', 'bloodFury', 'berserking', 'eureka', 'amplifyCurse', 'snfShadow', 'snfFire', 'soulHarvest'].forEach(function (k) {
       if (combat.buff(k)) buffs.push({ key: k, icon: AURA_INFO[k].icon, name: AURA_INFO[k].name, text: seconds(S.buffs[k] - S.t) });
     });
     if (c.bossAuras) c.bossAuras().forEach(function (a) { buffs.push({ key: a.key, icon: a.icon, name: a.name, text: seconds(a.left), desc: a.text }); });
     auraList(el.buffs, 'buffs', buffs);
 
-    // The pet: what it is doing, and its mana.
-    const pet = combat.pet;
+    // The pet: what it is doing, its health (sim v248: it can take damage and die) and its mana.
+    const pet = combat.pet, life = combat.petHealth ? combat.petHealth() : null;
+    if (c.build.pet) {
+      const dead = !pet;
+      setClass(el.petFrame, 'dead', dead);
+      const hurts = !!life && (c.petHurts || life.hp < life.max - 0.5);   // numbers on the health bar once it matters
+      setClass(el.petFrame, 'hurts', hurts);
+      if (el.petAttack.hidden !== dead) { el.petAttack.hidden = el.petFollow.hidden = dead; el.petSummon.hidden = !dead; }
+      if (life) {
+        setWidth(el.petHealthFill, dead ? 0 : 100 * Math.max(0, life.hp) / Math.max(1, life.max));
+        setText(el.petHealthText, dead || !hurts ? '' : amount(Math.max(0, life.hp), life.max));
+      } else { setWidth(el.petHealthFill, dead ? 0 : 100); setText(el.petHealthText, ''); }
+      if (dead) setText(el.petSub, 'dead: press Summon');
+    }
     if (pet) {
       const doing = S.over ? 'idle' : pet.active ? 'attacking' : pet.mode === 'attack' ? 'running in' : 'following';
       setText(el.petSub, doing);                           // what kind of demon it is shows in its picture
@@ -663,19 +698,20 @@ export function createHud(WL, handlers) {
       if (!key) continue;
       // A spell that is still being cast has no cooldown yet: it starts when the cast is complete.
       const own = cast && cast.key === key ? 0 : Math.max(0, (S.cds[key] || 0) - S.t);
-      const span = key === 'racial' ? c.racial.cd : key === 'amplifyCurse' ? 180 : c.table[key].cd || 0, offGcd = key === 'racial' || key === 'amplifyCurse';
+      const span = key === 'racial' ? c.racial.cd : key === 'amplifyCurse' ? 180 : (c.table[key] && c.table[key].cd) || 0, offGcd = key === 'racial' || key === 'amplifyCurse';
       let frac = 0, text = '';
       if (own > gcdLeft && span) { frac = own / span; text = own >= 60 ? Math.ceil(own / 60) + 'm' : String(Math.ceil(own)); }
       else if (!offGcd && gcdLeft > 0) frac = gcdLeft / gcdSpan;
       setLeft(slot.cool, Math.min(1, frac));
       setText(slot.secs, text);
-      const why = key === 'racial' || key === 'amplifyCurse' || S.over ? null : combat.blocked(key, ctx);
+      const why = key === 'racial' || key === 'amplifyCurse' || S.over ? null : key === 'summon' ? (pet ? 'noPet' : null) : combat.blocked(key, ctx);
       setClass(slot.button, 'no-mana', why === 'mana');
       setClass(slot.button, 'no-range', why === 'range');
-      setClass(slot.button, 'unusable', why === 'shards' || why === 'health' || why === 'immolate' || why === 'dead' || S.over);
+      setClass(slot.button, 'unusable', why === 'shards' || why === 'health' || why === 'immolate' || why === 'dead' || why === 'noPet' || why === 'petFull' || why === 'noAdd' || why === 'petAway' || S.over);
       setClass(slot.button, 'active', !!((cast && cast.key === key) || (channel && channel.key === key)));
       setClass(slot.button, 'queued', combat.queuedKey === key);
-      setClass(slot.button, 'proc', (key === 'shadowBolt' && combat.buff('shadowTrance')) || (key === 'soulFire' && combat.buff('decimation')));
+      setClass(slot.button, 'proc', (key === 'shadowBolt' && combat.buff('shadowTrance')) || (key === 'soulFire' && combat.buff('decimation')) ||
+                                    (key === 'drainSoul' && !!combat.harvestDue && combat.harvestDue()) || (key === 'summon' && !pet && !S.over));
       // Soul Shards are shown only when they can run out (they do not, since the sim made them unlimited).
       setText(slot.count, c.spells[key] && c.spells[key].shards && isFinite(S.shards) ? String(S.shards) : '');
     }
@@ -792,6 +828,7 @@ export function createHud(WL, handlers) {
   // The number that floats up for a hit, a tick or a miss.
   function floatFor(e, anchor) {
     if (e.type === 'miss') { if (!e.pet || e.immune || e.resisted) float(e.immune ? 'Immune' : e.resisted ? 'Resist' : 'Miss', 'miss', anchor); return; }
+    if (e.type === 'heal') { float('+' + whole(e.amount), 'heal', anchor); return; }   // Health Funnel on your demon
     float(whole(e.amount), (e.pet ? 'pet' : e.type === 'tick' ? 'small' : '') + (e.crit ? ' crit' : ''), anchor);
   }
 
@@ -802,7 +839,7 @@ export function createHud(WL, handlers) {
     const name = e.key && c.spells[e.key] ? c.spells[e.key].name : e.key === 'touchOfTheGrave' ? 'Touch of the Grave' : e.key === 'isb' ? 'Improved Shadow Bolt' : e.name || '';
     if (e.pet && (e.type === 'hit' || e.type === 'miss')) {
       const petName = getName(c.build.pet), attack = PET_ATTACK[e.key];
-      const who = e.key === 'pet:brand' ? 'Demonic Brand' : e.key === 'pet:melee' ? petName : petName + "'s " + attack;
+      const who = e.key === 'pet:brand' ? 'Demonic Brand' : e.key === 'pet:fireShield' ? 'Fire Shield' : e.key === 'pet:melee' ? petName : petName + "'s " + attack;
       if (e.type === 'miss') {
         log(e.immune ? dummy + ' is immune to ' + who + '.' : e.dodge ? dummy + ' dodges ' + petName + '.' : e.resisted ? dummy + ' resists ' + who + '.' : who + ' misses ' + dummy + '.', 'miss');
       } else {
@@ -817,6 +854,20 @@ export function createHud(WL, handlers) {
       if (c.targets > 1) log((e.auto ? 'New target: ' : 'Target: ') + dummy + '.');
     } else if (e.type === 'petCast') {
       // shown by the Imp itself
+    } else if (e.type === 'petHurt') {
+      // shown on its health bar
+    } else if (e.type === 'petHeal') {
+      if (e.src === 'funnel' && e.amount >= 0.5) float('+' + whole(e.amount), 'heal', anchor);   // Demonic Energies' heals only show on the bar
+    } else if (e.type === 'petDeath') {
+      log('Your ' + getName(e.key || c.build.pet) + ' dies. Summon brings it back.', 'miss');
+    } else if (e.type === 'summon') {
+      log('Your ' + getName(e.key || c.build.pet) + ' is back.', 'proc');
+    } else if (e.type === 'remove') {
+      if (e.key === 'curseOfElements' || e.key === 'curseOfExhaustion') log((e.key === 'curseOfElements' ? 'Curse of the Elements' : 'Curse of Exhaustion') + ' on ' + dummy + ' is replaced by ' + (c.spells[e.by] ? c.spells[e.by].name : 'your other curse') + '.');
+    } else if (e.type === 'addDue') {
+      log('An add is dying: Drain Soul it.', 'proc');
+    } else if (e.type === 'harvest') {
+      log('Soul Harvest: Spirit regeneration up for 10 s.', 'proc');
     } else if (e.type === 'hit') {
       log(name + (e.crit ? ' crits ' : ' hits ') + dummy + ' for ' + whole(e.amount) + (e.crit ? '!' : '.'), e.crit ? 'crit' : '');
       if (!quiet) floatFor(e, anchor);
@@ -827,22 +878,23 @@ export function createHud(WL, handlers) {
       log(e.immune ? dummy + ' is immune to your ' + name + '.' : e.resisted ? dummy + ' resists your ' + name + '.' : name + ' misses ' + dummy + '.', 'miss');
       if (!quiet) floatFor(e, anchor);
     } else if (e.type === 'apply') {
-      log(dummy + ' is afflicted by ' + (e.key === 'brand' ? 'Demonic Brand' : name) + '.');
+      log(dummy + ' is afflicted by ' + (e.key === 'brand' ? 'Demonic Brand' : name) + (e.amp ? ' (Amplify Curse)' : '') + '.');
     } else if (e.type === 'mana') {
       if (e.amount >= 0.5) log('+' + whole(e.amount) + ' mana (' + e.source + ').', 'gain');
     } else if (e.type === 'proc') {
-      log('You gain ' + AURA_INFO[e.name].name + '.', 'proc');
+      log('You gain ' + (AURA_INFO[e.name] ? AURA_INFO[e.name].name : e.name) + '.', 'proc');
     } else if (e.type === 'used') {
       log((e.proc ? 'You gain ' : 'You use ') + e.name + '.', 'proc');
     } else if (e.type === 'expire') {
-      log(AURA_INFO[e.name].name + ' fades.');
+      log((AURA_INFO[e.name] ? AURA_INFO[e.name].name : e.name) + ' fades.');
     } else if (e.type === 'consume') {
       log('Conflagrate consumes ' + name + '.');
     } else if (e.type === 'refund') {
       log('Shadow and Flame returns the Soul Shard.', 'proc');
     } else if (e.type === 'interrupt') {
-      if (e.reason === 'health') { interruptedUntil = clock + 0.7; log(name + ' stops: its next tick would kill you.', 'miss'); }
-      else if (e.reason !== 'clipped' && e.reason !== 'dead' && e.reason !== 'recast') { interruptedUntil = clock + 0.7; log(name + ' interrupted.', 'miss'); }
+      if (e.key === 'healthFunnel' && (e.reason === 'full' || e.reason === 'health')) log('Health Funnel stops: ' + (e.reason === 'full' ? 'your demon is at full health.' : 'your own health is too low.'), e.reason === 'full' ? '' : 'miss');
+      else if (e.reason === 'health') { interruptedUntil = clock + 0.7; log(name + ' stops: its next tick would kill you.', 'miss'); }
+      else if (e.reason !== 'clipped' && e.reason !== 'dead' && e.reason !== 'recast' && e.reason !== 'full') { interruptedUntil = clock + 0.7; log(name + ' interrupted.', 'miss'); }
     } else if (e.type === 'heal') {
       if (e.amount >= 0.5) log('You are healed for ' + whole(e.amount) + '.', 'gain');
     } else if (e.type === 'selfHit') {

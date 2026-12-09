@@ -3,7 +3,7 @@
 // Casts are kept by the casting rules' own clock and turned into seconds of the fight when the review asks: a
 // precast (a cast bar started before the fight, which begins when it lands) so comes out before second 0.
 
-const WATCH_DEBUFFS = ['coe'];
+const WATCH_DEBUFFS = ['coe', 'coex'];
 
 export function createRecorder() {
   let casts = [], auras = {}, open = {}, moves = [], moveOpen = null, last = 0, start = null;
@@ -27,6 +27,10 @@ export function createRecorder() {
     } else if (e.type === 'pushback' && latest && latest.key === e.key) {
       latest.len = Math.max(0, latest.len + (e.channel ? -e.lost : e.lost));
       latest.pushed = (latest.pushed || 0) + e.lost;
+    } else if (e.type === 'petHeal' && e.src === 'funnel' && latest && latest.kind === 'channel' && latest.key === 'healthFunnel') {
+      (latest.ticks || (latest.ticks = [])).push({ at: at, hits: 1 });   // Health Funnel's ticks (on your demon)
+    } else if (e.type === 'used' && e.name === 'Fel Domination') {          // used with a summon, off the global cooldown
+      casts.push({ at: at, key: 'felDomination', name: e.name, target: 0, len: 0, kind: 'instant', off: true });
     } else if (e.type === 'used' && e.key === 'amplifyCurse') {               // pressed as a button (the spellbook)
       casts.push({ at: at, key: 'amplifyCurse', name: e.name, target: 0, len: 0, kind: 'instant', off: true });
     } else if (e.type === 'used' && combat.racial() && e.name === combat.racial().name) {

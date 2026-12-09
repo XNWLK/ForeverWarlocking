@@ -15,6 +15,10 @@
 // spell is started before the fight as a player would, in a timed fight of the game itself (not the check's own
 // clock): the fight begins when it lands, so everything is that cast time later than in the engine's log.
 //
+// Sim v248 (every talent simulated): the Imp's Fire Shield on the tank, your demon taking damage (Soul Link's share, Demonic
+// Energies' heals, Health Funnel, its death and the summon after it, Fel Domination), Soul Harvesting adds and Curse of
+// Exhaustion have scenes of their own; the builds get the talents and priority lines they need (scene.talents / scene.add).
+//
 // Run: node tools/check-combat.mjs
 import { createRequire } from 'node:module';
 import { createCombat } from '../js/combat.js';
@@ -49,7 +53,31 @@ const SCENES = [
   // Sim v238: spell ranks per build (build.ranks; the ready builds use "Highest", an imported build code can pick others),
   // with a Nightfall rank of Shadow Bolt below its filler rank (table.shadowBolt.nf: the bolt cast under Shadow Trance).
   { name: 'lower spell ranks, Nightfall rank 5', targets: 1, seeds: [23], bases: ['plain', 'page'],
-    ranks: { shadowBolt: 7, nightfall: 5, corruption: 5, immolate: 6, searingPain: 5, baneOfAgony: 5, siphonLife: 3, incinerate: 2, conflagrate: 5, soulFire: 1 } }
+    ranks: { shadowBolt: 7, nightfall: 5, corruption: 5, immolate: 6, searingPain: 5, baneOfAgony: 5, siphonLife: 3, incinerate: 2, conflagrate: 5, soulFire: 1 } },
+  // Sim v248. scene.talents: ranks added to every build; scene.add: priority lines put in front of the filler (or at the front
+  // with scene.addFront); scene.params: build.params. Builds without a demon skip the demon scenes (scene.needPet).
+  // Fire Shield: only builds whose own demon is the Imp. An Imp forced onto another build runs out of mana, and while it waits
+  // for mana the engine's log (which tops up the demon's mana for its graph) moves its next Firebolt by a hair - a difference
+  // of the log, not of the rules (it was there before v248 too). The second scene cuts the shield to 25 s so the Imp casts it
+  // again in the fight (its mana, its global cooldown).
+  { name: 'Fire Shield on the tank', targets: 1, seeds: [24], onlyPet: 'imp', fight: { fireShield: true, tankHitEvery: 3 } },
+  { name: 'Fire Shield on the tank, recast every 25 s, 2 targets', targets: 2, seeds: [33], onlyPet: 'imp', fight: { fireShield: true, tankHitEvery: 2 },
+    setup: cfg => { cfg.pets.imp.fireShield.duration = 25; } },
+  { name: 'demon takes damage, Health Funnel', targets: 1, seeds: [25], needPet: true, fight: { petDmgTaken: 60 },
+    talents: { improvedHealthFunnel: 2 }, add: ['healthFunnel'], params: { healthFunnel: { pct: 60 } } },
+  { name: 'demon takes damage, Health Funnel, no talent, Hellfire', targets: 2, seeds: [26], needPet: true, filler: 'hellfire',
+    fight: { petDmgTaken: 45 }, talents: { improvedHealthFunnel: 0, soulLink: 1 }, add: ['healthFunnel'] },
+  { name: 'demon dies, summoned again (Fel Domination)', targets: 1, seeds: [27], needPet: true, fight: { petDmgTaken: 120 },
+    talents: { masterSummoner: 2, felDomination: 1 } },
+  { name: 'demon dies, summoned again, moving', targets: 2, seeds: [28], needPet: true, fight: { petDmgTaken: 150, moveEvery: 20, moveDuration: 4 },
+    talents: { masterSummoner: 0, felDomination: 0 } },
+  { name: 'Soul Harvesting adds every 15 s', targets: 1, seeds: [29], fight: { soulHarvestEvery: 15 }, talents: { soulHarvesting: 2 } },
+  { name: 'Soul Harvesting rank 1, adds every 7 s, moving', targets: 1, seeds: [30], fight: { soulHarvestEvery: 7, moveEvery: 25, moveDuration: 3 },
+    talents: { soulHarvesting: 1 } },
+  { name: 'Curse of Exhaustion instead of the Elements', targets: 2, seeds: [31], talents: { amplifyCurse: 1, curseOfExhaustion: 1 },
+    add: ['curseOfExhaustion'], drop: ['curseOfElements'] },
+  { name: 'Curse of Exhaustion, then the Elements over it', targets: 1, seeds: [32], talents: { amplifyCurse: 1, curseOfExhaustion: 1 },
+    add: ['curseOfExhaustion'], addFront: true }
 ];
 const ctx = { moving: false, petDistance: 0 };
 let fights = 0, failures = 0;
@@ -65,6 +93,20 @@ function withRanks(build, ranks) {
   if (!ranks) return build;
   const copy = JSON.parse(JSON.stringify(build));
   copy.ranks = ranks;
+  return copy;
+}
+
+// Sim v248: talents, priority lines and params a scene adds.
+function withTalents(build, scene) {
+  if (!scene.talents && !scene.add && !scene.params && !scene.drop) return build;
+  const copy = JSON.parse(JSON.stringify(build));
+  Object.assign(copy.talents, scene.talents || {});
+  if (scene.drop) copy.rotation = copy.rotation.filter(a => scene.drop.indexOf(a) < 0);
+  if (scene.add) {
+    if (scene.addFront) copy.rotation = scene.add.concat(copy.rotation);
+    else copy.rotation.splice(copy.rotation.length - 1, 0, ...scene.add);
+  }
+  if (scene.params) copy.params = Object.assign({}, copy.params || {}, scene.params);
   return copy;
 }
 
@@ -85,8 +127,9 @@ for (const base of BASES) {
 for (const scene of SCENES) {
   if (scene.bases && scene.bases.indexOf(base.name) < 0) continue;
   for (const ready of WL.BUILDS) {
-    if (scene.pet && !ready.pet) continue;                // a demon swap: only builds that keep a demon
-    const build = withRanks(withPet(withFiller(ready, scene.filler), scene.pet), scene.ranks);
+    if ((scene.pet || scene.needPet) && !ready.pet) continue;   // a demon swap: only builds that keep a demon
+    if (scene.onlyPet && ready.pet !== scene.onlyPet) continue;
+    const build = withTalents(withRanks(withPet(withFiller(ready, scene.filler), scene.pet), scene.ranks), scene);
     for (const raceKey of WL.RACE_KEYS) {
       for (const seed of scene.seeds) {
         const cfg = base.make();
@@ -96,6 +139,7 @@ for (const scene of SCENES) {
         (scene.buffs || []).forEach(k => { cfg.buffs[k].on = true; });
         Object.assign(cfg.gear, scene.gear || {});
         Object.assign(cfg.combat, scene.combat || {});
+        if (scene.setup) scene.setup(cfg);
         if (scene.revelation) {                            // own gear: a staff with Revelation (8217), no Pre-BiS list
           cfg.gearMode = null;
           cfg.gearBuilder = { on: true, slots: { mainHand: { id: 13937 } }, enchants: { mainHand: { id: 8217 } }, manual: {} };
@@ -107,7 +151,10 @@ for (const scene of SCENES) {
         // The spell this build really precasts (null: it cannot, and the engine starts as usual).
         const pre = scene.precast ? WL.precastOf(build, cfg, WL.buildSpellTable(build, WL.computeStats(build, raceKey, cfg), cfg)) : null;
 
-        const combat = createCombat(Object.assign({ WL: WL, build: build, raceKey: raceKey, config: cfg, seed: seed, targets: scene.targets },
+        // Sim v248: the curses on target 1 as they are put on and taken off (for their uptime; the game keeps no record in a check).
+        const curses = [];
+        const onEvent = e => { if ((e.type === 'apply' || e.type === 'remove') && e.target === 1 && (e.key === 'curseOfExhaustion' || e.key === 'curseOfElements')) curses.push({ t: combat.state.t, type: e.type, key: e.key }); };
+        const combat = createCombat(Object.assign({ WL: WL, build: build, raceKey: raceKey, config: cfg, seed: seed, targets: scene.targets, onEvent: onEvent },
                                                   pre ? { timedDuration: DURATION, engineEnd: true } : { linearDuration: DURATION }));
         const problems = [];
         let manaOff = 0;
@@ -123,7 +170,8 @@ for (const scene of SCENES) {
         }
         // Moments the engine cut a channel at its tick for the next cast (it decides inside the tick; see heldX in combat.js).
         const cuts = new Set(sim.log.filter(l => l.type === 'clip' || l.type === 'recast').map(l => l.t));
-        const presses = sim.log.filter(l => (l.type === 'cast' || l.type === 'racial') && l.precast == null);
+        // Sim v248: Fel Domination goes with the summon here (no press of its own); 'summon:imp' etc. is the Summon key.
+        const presses = sim.log.filter(l => (l.type === 'cast' || l.type === 'racial') && l.precast == null && l.spell !== 'felDomination');
         let racialOff = 0, itemsT = null, itemsNow = 0;
         for (let n = 0; n < presses.length; n++) {
           const entry = presses[n];
@@ -168,7 +216,7 @@ for (const scene of SCENES) {
           itemsNow += (combat.result.track.consumableMana || 0) - itemsBefore;
           // "x2:corruption" = Corruption on the second target; Bane of Havoc always goes on the second target.
           const extra = /^x(\d):(.+)$/.exec(entry.spell || '');
-          const key = entry.type === 'racial' ? 'racial' : extra ? extra[2] : entry.spell;
+          const key = entry.type === 'racial' ? 'racial' : /^summon:/.test(entry.spell || '') ? 'summon' : extra ? extra[2] : entry.spell;
           combat.setTarget(key === 'baneOfHavoc' ? 2 : extra ? Number(extra[1]) : 1);
           // Mana at the moment of this cast. The engine logs it (in whole numbers) right after taking the spell's price
           // and before the spell lands, so what it had before is that plus the price. This is what proves that mana
@@ -208,6 +256,34 @@ for (const scene of SCENES) {
           if (Math.abs(S.minHealth - sim.health.min) > 1e-6 * Math.max(1, Math.abs(sim.health.min))) problems.push('lowest health: engine ' + sim.health.min.toFixed(1) + ', here ' + S.minHealth.toFixed(1));
         }
         if (!(Math.abs(sim.total - mine.total) <= 1e-6 * Math.max(1, sim.total))) problems.push('total: engine ' + sim.total.toFixed(1) + ', here ' + mine.total.toFixed(1));
+        // Sim v248: your demon's health - deaths, summons, and its health at the end.
+        const ph = sim.petHealth;
+        if (ph && ph.max > 0) {
+          const S = combat.state, hp = combat.petHealth();
+          if (ph.deaths !== S.petDeaths) problems.push('demon deaths: engine ' + ph.deaths + ', here ' + S.petDeaths);
+          if ((ph.resummons || 0) !== S.summons) problems.push('summons: engine ' + (ph.resummons || 0) + ', here ' + S.summons);
+          const end = hp ? hp.hp : 0;
+          if (Math.abs(end - ph.end) > 1e-6 * Math.max(1, ph.end)) problems.push('demon health at the end: engine ' + ph.end.toFixed(1) + ', here ' + end.toFixed(1));
+        }
+        // Sim v248: Curse of Exhaustion and Curse of the Elements take each other's place (no damage of its own: their uptime shows it).
+        function uptimeOf(key) {
+          const lasts = WL.SPELLS[key].duration, from = shift, to = shift + DURATION;
+          let sum = 0, start = null, end = null;
+          const close = () => { if (start !== null) sum += Math.max(0, Math.min(end, to) - Math.max(start, from)); start = null; };
+          curses.filter(x => x.key === key).forEach(x => {
+            if (x.type === 'remove') { if (start !== null && end > x.t) end = x.t; return; }
+            if (start !== null && end > x.t) end = x.t + lasts; else { close(); start = x.t; end = x.t + lasts; }
+          });
+          close();
+          return sum;
+        }
+        if ((sim.uptime && sim.uptime.coex) || curses.some(x => x.key === 'curseOfExhaustion')) {
+          [['coex', 'curseOfExhaustion'], ['coe', 'curseOfElements']].forEach(([a, b]) => {
+            const x = (sim.uptime && sim.uptime[a]) || 0, y = uptimeOf(b);
+            if (Math.abs(x - y) > 0.01) problems.push(a + ' uptime: engine ' + x.toFixed(2) + ' s, here ' + y.toFixed(2) + ' s');
+          });
+        }
+        if (sim.harvestCasts != null && sim.harvestCasts !== (mine.bySpell.drainSoul ? mine.bySpell.drainSoul.casts : 0)) problems.push('Soul Harvesting adds: engine ' + sim.harvestCasts + ', here ' + (mine.bySpell.drainSoul ? mine.bySpell.drainSoul.casts : 0));
 
         fights++;
         if (problems.length) {

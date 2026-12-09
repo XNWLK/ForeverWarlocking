@@ -47,6 +47,8 @@ export function createGhost(scene, makeWarlock, effects, WL, icon) {
   const from = new THREE.Vector3(), head = new THREE.Vector3();
 
   function spell(k) { return WL.SPELLS[k.replace(/^x\d+:/, '')] || null; }
+  // Casts in the sim's log that are no spell (sim v248): its demon summoned again, Fel Domination with it.
+  function castName(key) { const m = /^summon:(\w+)$/.exec(key); return m ? 'Summon ' + m[1].charAt(0).toUpperCase() + m[1].slice(1) : key === 'felDomination' ? 'Fel Domination' : key; }
   function targetOf(k) { const m = /^x(\d+):/.exec(k); return m ? Number(m[1]) : 1; }
 
   // o: { show, race, player: { x, z, yaw, moving }, t: seconds into the fight (null before it begins), casts (the
@@ -114,7 +116,7 @@ export function createGhost(scene, makeWarlock, effects, WL, icon) {
     tag.style.top = ((-head.y * 0.5 + 0.5) * window.innerHeight).toFixed(1) + 'px';
     const show = current || (said && t < said.until ? said.c : null), shown = show ? spell(show.k) : null;
     const key = show ? show.k.replace(/^x\d+:/, '') : '';
-    word.textContent = show ? (shown ? shown.name : key) : o.t == null ? 'waits for you' : list ? '' : 'thinking';
+    word.textContent = show ? (shown ? shown.name : castName(key)) : o.t == null ? 'waits for you' : list ? '' : 'thinking';
     pic.hidden = !show || !icon(key);
     if (show && icon(key) && pic.getAttribute('src') !== icon(key)) pic.src = icon(key);
     bar.style.width = current ? Math.min(100, 100 * (t - current.t) / current.d).toFixed(0) + '%' : '0';

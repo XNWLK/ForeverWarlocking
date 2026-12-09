@@ -82,6 +82,8 @@ export function createAids(WL, handlers) {
     if (w.why === 'havoc') return 'with two or more dummies it goes on the second one first';
     if (w.why === 'mana') return 'not enough mana for ' + name(w.need);
     if (w.why === 'moving') return 'you have to move anyway, and mana is not full';
+    if (w.why === 'harvest') return 'an add is dying: one Drain Soul finishes it for Soul Harvest';
+    if (w.why === 'summon' || w.key === 'summon') return 'your demon is dead: summon it again';
     const a = w.action, missing = 'it is not on ' + there;
     if (a === 'curseOfElements') {                         // sim v237: renewed with 3 s or less left, first in every build
       return combat.debuff(w.target, 'coe') ? 'it is about to run out, and the whole raid needs it' : missing;
@@ -114,6 +116,12 @@ export function createAids(WL, handlers) {
       return p ? 'mana is below ' + p.pct + '% and the fight still lasts' : 'mana is low and the fight still lasts';
     }
     if (a === 'wrackDots') return 'your DoTs have time left: room for a channel';
+    // Sim v248: Health Funnel, Curse of Exhaustion, a Soul Harvesting add, a dead demon.
+    if (a === 'healthFunnel') {
+      const p = character.build.params && character.build.params.healthFunnel, life = combat.petHealth ? combat.petHealth() : null;
+      return 'your demon is below ' + (p && p.pct != null ? p.pct : 50) + '% health' + (life && life.max > 0 ? ' (' + Math.round(100 * life.hp / life.max) + '%)' : '');
+    }
+    if (a === 'curseOfExhaustion') return combat.debuff(w.target, 'coex') ? 'it is about to run out (it replaces your Curse of the Elements)' : missing + ', and your Curse of the Elements is not either';
     if (FILLER[a]) return 'nothing else is due: the filler';
     if (/^rule:/.test(a || '')) {                          // one of the build's own rules: its condition is the reason
       const r = character.build.rules && character.build.rules[+a.slice(5)];

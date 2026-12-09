@@ -11,13 +11,17 @@ function el(tag, text, className) {
   return node;
 }
 
-const AURA_NAMES = { coe: 'Curse of the Elements', isb: 'Improved Shadow Bolt', brand: 'Demonic Brand' };
-const PET_ATTACK = { 'pet:firebolt': 'Firebolt', 'pet:lashOfPain': 'Lash of Pain', 'pet:melee': 'Melee', 'pet:brand': 'Demonic Brand' };
+const AURA_NAMES = { coe: 'Curse of the Elements', coex: 'Curse of Exhaustion', isb: 'Improved Shadow Bolt', brand: 'Demonic Brand' };
+const PET_ATTACK = { 'pet:firebolt': 'Firebolt', 'pet:lashOfPain': 'Lash of Pain', 'pet:melee': 'Melee', 'pet:brand': 'Demonic Brand', 'pet:fireShield': 'Fire Shield' };
+// Casts in the sim's log that are no spell of the table (sim v248): getting a dead demon back, Fel Domination with it.
+const DEMONS = { imp: 'Imp', succubus: 'Succubus', felhunter: 'Felhunter', voidwalker: 'Voidwalker' };
+function castName(key) { const m = /^summon:(\w+)$/.exec(key); return m ? 'Summon ' + (DEMONS[m[1]] || m[1]) : key === 'felDomination' ? 'Fel Domination' : null; }
 
 export function createPanels(handlers) {
   // ---------- fight options ----------
   const form = byId('fightForm');
-  const field = { seconds: byId('fightSeconds'), moveEvery: byId('moveEvery'), moveDuration: byId('moveDuration'), hitEvery: byId('hitEvery') };
+  const field = { seconds: byId('fightSeconds'), moveEvery: byId('moveEvery'), moveDuration: byId('moveDuration'), hitEvery: byId('hitEvery'),
+                  petDmgTaken: byId('petDmgTaken'), fireShield: byId('fireShield'), tankHitEvery: byId('tankHitEvery'), soulHarvestEvery: byId('soulHarvestEvery') };
   function number(input, low, high) { const v = Number(input.value); return isFinite(v) ? Math.max(low, Math.min(high, v)) : low; }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -26,12 +30,16 @@ export function createPanels(handlers) {
       timed: mode === 'timed', endless: mode === 'endless' ? 'full' : mode === 'execute' ? 'execute' : '',
       seconds: Math.round(number(field.seconds, 10, 1800)),
       moveEvery: number(field.moveEvery, 0, 600), moveDuration: number(field.moveDuration, 0, 60),
-      hitEvery: number(field.hitEvery, 0, 60)
+      hitEvery: number(field.hitEvery, 0, 60),
+      petDmgTaken: Math.round(number(field.petDmgTaken, 0, 5000)), fireShield: !!field.fireShield.checked,
+      tankHitEvery: number(field.tankHitEvery, 0.5, 30) || 3, soulHarvestEvery: number(field.soulHarvestEvery, 0, 600)
     });
   });
   function setFight(o) {
     form.elements.mode.value = o.endless === 'execute' ? 'execute' : o.endless ? 'endless' : o.timed ? 'timed' : 'health';
     field.seconds.value = o.seconds; field.moveEvery.value = o.moveEvery; field.moveDuration.value = o.moveDuration; field.hitEvery.value = o.hitEvery;
+    field.petDmgTaken.value = o.petDmgTaken || 0; field.fireShield.checked = !!o.fireShield; field.tankHitEvery.value = o.tankHitEvery || 3;
+    field.soulHarvestEvery.value = o.soulHarvestEvery || 0;
   }
 
   // ---------- import ----------
@@ -338,7 +346,7 @@ export function createPanels(handlers) {
       const tr = /^trinket:(\d+)$/.exec(key), TFX = globalThis.WL && globalThis.WL.TRINKET_FX;   // a trinket's own hits (Zarla's Snack Pouch)
       if (tr && TFX && TFX[tr[1]]) return TFX[tr[1]].name;
       if (PET_ATTACK[key]) return key === 'pet:brand' ? PET_ATTACK[key] : d.petName + ': ' + PET_ATTACK[key];
-      return key;
+      return castName(key) || key;
     }
     const keys = Object.keys(Object.assign({}, mine, theirs)).filter(function (key) { return (mine[key] && (mine[key].dmg > 0 || mine[key].casts > 0)) || (theirs[key] && theirs[key].dmg > 0.5); })
       .sort(function (a, b) { return ((theirs[b] || mine[b]).dmg || 0) - ((theirs[a] || mine[a]).dmg || 0); });
@@ -359,7 +367,7 @@ export function createPanels(handlers) {
       const names = {};
       Object.keys(k.uptime).forEach(function (id) { if (id.indexOf(i + ':') === 0) names[id.slice(String(i).length + 1)] = true; });
       if (sim) Object.keys(sim.uptime).forEach(function (id) {
-        const m = i === 1 ? /^(?:dot:(.+)|(coe|isb|brand))$/.exec(id) : new RegExp('^(?:dot' + i + ':(.+)|deb' + i + ':(coe|isb|brand))$').exec(id);   // sim v248: not its daze / stun
+        const m = i === 1 ? /^(?:dot:(.+)|(coe|coex|isb|brand))$/.exec(id) : new RegExp('^(?:dot' + i + ':(.+)|deb' + i + ':(coe|coex|isb|brand))$').exec(id);   // sim v248: not its daze / stun
         if (m && sim.uptime[id] >= 0.5) names[m[1] || m[2]] = true;
       });
       Object.keys(names).forEach(function (name) {

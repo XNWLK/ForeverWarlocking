@@ -10,7 +10,9 @@ function el(tag, text, className) {
 function secs(t) { return (Math.round(t * 10) / 10).toFixed(1) + ' s'; }
 function clock(t) { return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); }
 
-const AURA_NAMES = { coe: 'Curse of the Elements', baneOfHavoc: 'Bane of Havoc' };
+const AURA_NAMES = { coe: 'Curse of the Elements', coex: 'Curse of Exhaustion', baneOfHavoc: 'Bane of Havoc' };
+// Casts in the sim's log that are no spell of the table (sim v248): getting a dead demon back, Fel Domination with it.
+const DEMONS = { imp: 'Imp', succubus: 'Succubus', felhunter: 'Felhunter', voidwalker: 'Voidwalker' };
 const ROW = { axis: 16, casts: 34, aura: 13 };
 
 // d: { record: { casts, auras, moves, seconds } (js/record.js), seconds, simCasts: [{ t, k, d }] or null,
@@ -42,7 +44,11 @@ export function drawTimeline(d) {
     line.appendChild(b);
     return b;
   }
-  function spellName(key) { return key === 'racial' ? d.racialName || 'Racial' : key === 'amplifyCurse' ? 'Amplify Curse' : d.spells[key] ? d.spells[key].name : key; }
+  function spellName(key) {
+    const m = /^summon:(\w+)$/.exec(key);
+    return key === 'racial' ? d.racialName || 'Racial' : key === 'amplifyCurse' ? 'Amplify Curse' : d.spells[key] ? d.spells[key].name
+      : m ? 'Summon ' + (DEMONS[m[1]] || m[1]) : key === 'felDomination' ? 'Fel Domination' : key;
+  }
 
   // The clock along the top.
   const axis = row('', ROW.axis, 'tl-axis');
