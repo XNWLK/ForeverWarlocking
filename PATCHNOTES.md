@@ -6,6 +6,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-12-09
+- Demon Armor: you now wear it all fight, as in the Warlock SIM, so your health regenerates 15 every 5 seconds (19.5
+  with Demonic Aegis). Its armor and Shadow resistance change nothing here.
+- An imported settings code that turns on one of the Warlock SIM's new fight options this page does not play yet (the
+  Imp's Fire Shield on a tank, adds dying for Soul Harvesting, damage to your demon, your demon's utility spells) has
+  them switched off, for you and for the sim average; the Buffs page lists them. Health Funnel and Curse of
+  Exhaustion are not on the bar or in the spellbook.
 - Patch of 8 December: the Undead's Touch of the Grave now hits for 4% of your maximum health (was 5%) and heals you
   for 25% more than its hit, so the healing stays the same. As in the Warlock SIM.
 - Build list: Incinerate Pandemic 904.0 (now best as Orc), Incinerate DS 881.6 (now best as Gnome); the others are

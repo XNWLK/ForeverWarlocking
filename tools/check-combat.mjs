@@ -108,7 +108,7 @@ for (const scene of SCENES) {
         const pre = scene.precast ? WL.precastOf(build, cfg, WL.buildSpellTable(build, WL.computeStats(build, raceKey, cfg), cfg)) : null;
 
         const combat = createCombat(Object.assign({ WL: WL, build: build, raceKey: raceKey, config: cfg, seed: seed, targets: scene.targets },
-                                                  pre ? { timedDuration: DURATION } : { linearDuration: DURATION }));
+                                                  pre ? { timedDuration: DURATION, engineEnd: true } : { linearDuration: DURATION }));
         const problems = [];
         let manaOff = 0;
         let shift = 0;                     // a precast: the fight begins when it lands, that much after the clock here started

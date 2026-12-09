@@ -74,6 +74,7 @@ WL.SPELL_TEXT = {
   1316697: "Tears the target apart from within for 6 sec, inflicting 60 Shadow damage (+20% of Spell Power) every 1 sec. While channeling, your Siphon Life, Corruption, and Bane of Agony effects on the target deal their periodic damage 100% faster.",
   17926: "Causes the enemy target to run in horror for 3 sec and causes (21.4% of Spell Power) Shadow damage.  The caster gains 100% of the damage caused in health.",
   1311680: "Curses the target for 5 min, reducing Magic resistances by 75 and increases Magic damage taken by 10%. Only one Curse per Warlock can be active on any one target.",
+  18223: "Reduces the target's movement speed by 30% for 12 sec.  Only one Curse per Warlock can be active on any one target.",
   11689: "Converts 430 health into [(430 + Spirit) * (1)] Mana for you. Spirit increases the amount of Mana converted. Mana gained is increased by your Spirit.",
   25307: "Sends a shadowy bolt at the enemy, causing (85.7% of Spell Power) Shadow damage.",
   25309: "Burns the enemy for [(20% of Spell Power) * (((1)))] Fire damage and then an additional (65% of Spell Power) Fire damage over 15 sec.",
@@ -107,3 +108,18 @@ WL.SPELL_TEXT = {
   11717: "Curses the target with recklessness, reducing the target\u0027s armor by 505 for 2 min. Cursed enemies will not flee and will ignore Fear and Horror effects. Only one Curse per Warlock can be active on any one target.",
   20355: "Attacks and spells used against you have a chance of restoring 59 of the attacker\u0027s mana. Lasts 40 sec.",
 };
+// Round 330e [A142]: Health Funnel and the demons' utility spells (Wowhead Forever tooltips, 2026-12-09).
+Object.assign(WL.SPELL_TEXT, {
+  11695: "Gives 191 health to the caster's pet every second for 10 sec as long as the caster channels. Generates reduced threat.",
+  11775: "Taunts the creature, increasing the chance that it will attack the Voidwalker. More effective than Torment (Rank 5).",
+  17752: "Taunts all enemies within 10 yards, increasing the chance that they will attack the Voidwalker. More effective than Suffering (Rank 3).",
+  17854: "The Voidwalker consumes nearby shadows to bolster its form, recovering 1969 health over 10 sec. Cannot be used while in combat.",
+  19443: "Sacrifices the Voidwalker, giving its owner a shield that will absorb 1943 damage for 30 sec. While the shield holds, spellcasting will not be interrupted by damage.",
+  19660: "Taints the Felhunter's blood for 1 min. When the Felhunter is hit with a melee attack, the attacker will lose 40 melee attack power for 10 sec. Stacks up to 5 times on a single target.",
+  19736: "Purges 1 harmful magic effect from a friend or 1 beneficial magic effect from an enemy. If an effect is devoured, the Felhunter will be healed for 619.",
+  19647: "Silences the enemy for 3 sec. If used on a casting target, it will counter the enemy's spellcast, preventing any spell from that school of magic from being cast for 8 sec.",
+  19480: "Increases the stealth detection of all party members within 30 yds of the Felhunter as if they were 6 levels higher.",
+  11785: "Soothes the target, increasing the chance that it will attack something else. More effective than Soothing Kiss (Rank 3).",
+  6358: "Seduces the target, preventing all actions for up to 15 sec. Any damage caused will remove the effect. Only works against Humanoids.",
+  7870: "Gives your summoned demon Lesser Invisibility for up to 5 min. This spell can only be used out of combat.",
+});

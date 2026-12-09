@@ -265,6 +265,13 @@ function buildConfig() {
     const c = cfg.consumables[k];
     if (c.on && c.explosive) { c.on = false; leftOut.push(c.name); }
   });
+  // Sim v248: fight settings this page does not play (the Imp's Fire Shield on a tank, adds dying for Soul Harvesting, damage
+  // to your demon and its utility spells) are switched off - for you and for the sim average. Demon Armor is played.
+  [['fireShield', 'Fire Shield on the tank'], ['soulHarvestEvery', 'Adds dying for Soul Harvesting'], ['petDmgTaken', 'Damage to your demon'],
+   ['petTaunt', 'Torment and Suffering'], ['petSacrificeBelow', 'Voidwalker Sacrifice'], ['petTaintedBlood', 'Tainted Blood'],
+   ['petSpellLock', 'Spell Lock'], ['petDevourPerMin', 'Devour Magic'], ['petSoothingKiss', 'Soothing Kiss']].forEach(function (x) {
+    if (cfg.fight[x[0]]) { cfg.fight[x[0]] = typeof cfg.fight[x[0]] === 'number' ? 0 : false; leftOut.push(x[1]); }
+  });
   const exclusive = {};
   Object.keys(cfg.buffs).forEach(function (k) {
     const b = cfg.buffs[k];
@@ -306,7 +313,9 @@ function readCustomBuild() {
     const b = WL.decodeBuild(code), problems = WL.validateBuild(b);
     if (problems.length) return (b.migrated || []).concat(problems);   // a removed talent's points left unspent can break the tree
     b.key = 'custom'; b.custom = true; b.name = b.short;
-    const noSwap = function (a) { return a !== 'swapToImp' && a !== 'swapToSuccubus'; };                   // no pet swap here
+    // No pet swap here; nor (sim v248) Health Funnel or Curse of Exhaustion, as lines or as rules (not playable here).
+    const NO_PLAY = { swapToImp: 1, swapToSuccubus: 1, healthFunnel: 1, curseOfExhaustion: 1 };
+    const noSwap = function (a) { const r = /^rule:(\d+)$/.exec(a), x = r && b.rules && b.rules[+r[1]]; return !NO_PLAY[a] && !(x && NO_PLAY[x.spell]); };
     b.rotation = b.rotation.filter(noSwap);
     Object.keys(b.groups || {}).forEach(function (g) { b.groups[g] = b.groups[g].filter(noSwap); });   // nor inside a group
     delete b.timeline;

@@ -359,7 +359,7 @@ export function createPanels(handlers) {
       const names = {};
       Object.keys(k.uptime).forEach(function (id) { if (id.indexOf(i + ':') === 0) names[id.slice(String(i).length + 1)] = true; });
       if (sim) Object.keys(sim.uptime).forEach(function (id) {
-        const m = i === 1 ? /^(?:dot:(.+)|(coe|isb|brand))$/.exec(id) : new RegExp('^(?:dot' + i + ':(.+)|deb' + i + ':(.+))$').exec(id);
+        const m = i === 1 ? /^(?:dot:(.+)|(coe|isb|brand))$/.exec(id) : new RegExp('^(?:dot' + i + ':(.+)|deb' + i + ':(coe|isb|brand))$').exec(id);   // sim v248: not its daze / stun
         if (m && sim.uptime[id] >= 0.5) names[m[1] || m[2]] = true;
       });
       Object.keys(names).forEach(function (name) {

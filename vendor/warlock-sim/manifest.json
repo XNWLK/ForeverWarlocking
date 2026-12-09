@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "2bdb605",
-    "subject":  "v247: Touch of the Grave 4% (patch 2026-12-08); Build Scaling from / to per stat (rounds 328-329)",
+    "commit":  "813c91f",
+    "subject":  "v248: every talent simulated; Goblin Sapper off the GCD (round 330)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-09 16:07",
+    "synced":  "2026-12-09 17:38",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

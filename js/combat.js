@@ -76,6 +76,8 @@ export function createCombat(opts) {
   const race = WL.RACES[raceKey], cb = cfg.combat, isSB = WL.isShadowBolt;
   const emit = opts.onEvent || function () {};
   const check = !!opts.linearDuration, timed = !check && !!opts.timedDuration;
+  // opts.engineEnd (tools/check-combat.mjs): end a timed fight the way the engine does (endRegen below). Always on in a check.
+  const ENGINE_END = check || !!opts.engineEnd;
   const linear = opts.linearDuration || opts.timedDuration || 0;
   const endless = !linear && !!opts.endless, standPct = endless && opts.endlessPct > 0 ? Math.min(100, opts.endlessPct) : 100;
   const MOVE = cfg.fight.moveEvery > 0 && cfg.fight.moveDuration > 0 ? { every: cfg.fight.moveEvery, dur: cfg.fight.moveDuration } : null;
@@ -127,7 +129,8 @@ export function createCombat(opts) {
   // combat: a tick every combat.healthRegen.tickS (2.02 s) from the pull, HP5 of worn items and a Troll's share
   // (WL.healthRegenTick). Ticks between two moments add up when time reaches them (regenTo, from advance).
   const LEECH_F = isFinite(cfg.fight.leechFactor) && cfg.fight.leechFactor >= 0 ? +cfg.fight.leechFactor : 1;
-  const RGN = WL.healthRegenTick ? WL.healthRegenTick(cfg, raceKey, stats) : null;
+  // Sim v248: plus your Demon Armor's HP5 (on by default, x 1.15 / 1.30 with Demonic Aegis), from the build.
+  const RGN = WL.healthRegenTick ? WL.healthRegenTick(cfg, raceKey, stats, build) : null;
   // Demonic Sacrifice of a Voidwalker (mana) or a Felhunter (health): a share of your maximum every few seconds.
   const SAC = cfg.demonicSacrifice && stats.sacrificeActive && (build.sacrifice === 'voidwalker' || build.sacrifice === 'felhunter') ? cfg.demonicSacrifice : null;
   const FSR = cb.fsrSeconds > 0 ? cb.fsrSeconds : 0, SPI_REGEN = FSR ? (cb.spiritRegenBase + cb.spiritRegenPerSpi * stats.spi) / 2 : 0;
@@ -1283,6 +1286,10 @@ export function createCombat(opts) {
   }
   // noRgn: the check's last step to the end of the fight. The engine credits regeneration ticks only when an event
   // comes (its updateTime), so ticks after the last one before the end never count there.
+  // Sim v248 (Demon Armor's ticks made it show): the engine's last event before the end is its next decision when you are
+  // free by then (a decide at that moment, then idle steps up to the end), so the ticks up to the end count; when a cast or
+  // global cooldown runs past the end, the ticks after the last event do not. Checks only (ENGINE_END).
+  function endRegen() { if (RGN && ENGINE_END && readyAt() <= endAt() + EPS) regenTo(endAt()); }
   function advance(to, noRgn) {
     if (to <= S.t) return;
     if (RGN && !noRgn) regenTo(to);                      // sim v238: health regeneration ticks
@@ -1509,7 +1516,8 @@ export function createCombat(opts) {
         S.idleNext = idleAt + 0.1;
       } else break;
     }
-    if (!S.over && timed && now >= endAt() - EPS) { advance(endAt()); timeUp(); return; }
+    if (!S.over && timed && now >= endAt() - EPS) { endRegen(); advance(endAt(), ENGINE_END); timeUp(); return; }
+    if (check && now >= linear - EPS) endRegen();
     advance(check ? Math.min(now, linear) : now, check && now >= linear - EPS);
     if (!S.over && ((ctx && ctx.moving) || forcedMove()) && (S.cast || S.channel)) interrupt('moving');
   }
@@ -1855,7 +1863,9 @@ export const ACTION_SPELLS = {
   wrack: ['wrack'], wrackDots: ['wrack'], incinerate: ['incinerate'], drainLife: ['drainLife'],
   hellfire: ['hellfire'], rainOfFire: ['rainOfFire']
 };
-const NOT_ON_BAR = { drainSoul: true };    // Drain Soul is not used
+// Drain Soul is not used. Sim v248: Health Funnel (your demon has no health here) and Curse of Exhaustion (no ready build
+// has the talent; its rule that it takes your Curse of the Elements off is not ported) are not playable here either.
+const NOT_ON_BAR = { drainSoul: true, healthFunnel: true, curseOfExhaustion: true };
 
 // What the spellbook shows: every spell this character can cast, then the race's cooldown and Amplify Curse when
 // they are there. Ordered by their usual slot, then by name.
