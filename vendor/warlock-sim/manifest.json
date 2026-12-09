@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "b6460db",
-    "subject":  "v245: the new layout easier to read and less crowded (round 326)",
+    "commit":  "eafc4c8",
+    "subject":  "v246: hit and crit talents shown; the locked sheet-crit box explained (round 327)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-07 17:07",
+    "synced":  "2026-12-09 02:32",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
