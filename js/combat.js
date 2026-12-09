@@ -389,7 +389,8 @@ export function createCombat(opts) {
     if (isTick) { r.ticks++; if (crit) r.tickCrits++; } else { r.hits++; if (crit) r.crits++; }
     hurt(ti, amount);
     if (key.indexOf('pet:') !== 0) {                       // Drain Life, Siphon Life, Death Coil, Touch of the Grave: what they deal comes back as health
-      const share = key === 'touchOfTheGrave' ? 1 : (SPELLS[key] && SPELLS[key].leech) || 0;
+      // Touch of the Grave heals its hit x healMult (sim v247, patch 2026-12-08: x 1.25 on a 4% hit), spells their leech share.
+      const share = key === 'touchOfTheGrave' ? (TOG && TOG.healMult || 1) : (SPELLS[key] && SPELLS[key].leech) || 0;
       if (share) gainHealth(amount * share * LEECH_F);   // sim v238: x the target's leech factor
     }
     emit(Object.assign({ type: isTick ? 'tick' : 'hit', key: key, target: ti, amount: amount, crit: crit, school: SPELLS[key] ? SPELLS[key].school : 'shadow' }, extra));

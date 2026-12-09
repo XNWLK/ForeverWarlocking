@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "eafc4c8",
-    "subject":  "v246: hit and crit talents shown; the locked sheet-crit box explained (round 327)",
+    "commit":  "2bdb605",
+    "subject":  "v247: Touch of the Grave 4% (patch 2026-12-08); Build Scaling from / to per stat (rounds 328-329)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-09 02:32",
+    "synced":  "2026-12-09 16:07",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

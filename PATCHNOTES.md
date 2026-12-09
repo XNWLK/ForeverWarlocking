@@ -5,6 +5,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-09
+- Patch of 8 December: the Undead's Touch of the Grave now hits for 4% of your maximum health (was 5%) and heals you
+  for 25% more than its hit, so the healing stays the same. As in the Warlock SIM.
+- Build list: Incinerate Pandemic 904.0 (now best as Orc), Incinerate DS 881.6 (now best as Gnome); the others are
+  unchanged.
+
 ### 2026-12-05
 - A second Discord button at the top left, next to Xn's: the Classic Warlock Discord, the Warlock community server.
 - Realistic Pre-BiS: Shadow Demo, Fire Demo, Incinerate Pandemic and Incinerate DS now wear Sandworm Skin Gloves
