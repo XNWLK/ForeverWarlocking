@@ -126,7 +126,7 @@ export function createCombat(opts) {
   const petMeleeRange = opts.petMeleeRange || 5;
   const havocPct = table.baneOfHavoc ? SPELLS.baneOfHavoc.havocPct / 100 : 0;
   // The 5-second rule (Xn, 2026-10-06; as in the engine): Spirit gives mana back only while you have spent none for
-  // FSR seconds - (8 + Spirit / 4) every 2 seconds, counted evenly. A spell with a cast time spends its mana when the
+  // FSR seconds - WL.spiritRegen2s every 2 seconds (sim v250: Spirit / 2 up to 50 Spirit, 12.5 + Spirit / 4 above), counted evenly. A spell with a cast time spends its mana when the
   // cast is complete, an instant or a channel when it starts. Nothing comes back while a channel runs. Life Tap costs health, not mana: it does not restart the
   // 5 seconds. Nothing before the first mana is spent in a fight. (MP5 from gear and buffs always runs, as before.)
   // Your health (Xn, 2026-10-07; as in the engine). It starts full. Life Tap costs health and Hellfire hits you with
@@ -144,7 +144,7 @@ export function createCombat(opts) {
   const RGN = WL.healthRegenTick ? WL.healthRegenTick(cfg, raceKey, stats, build) : null;
   // Demonic Sacrifice of a Voidwalker (mana) or a Felhunter (health): a share of your maximum every few seconds.
   const SAC = cfg.demonicSacrifice && stats.sacrificeActive && (build.sacrifice === 'voidwalker' || build.sacrifice === 'felhunter') ? cfg.demonicSacrifice : null;
-  const FSR = cb.fsrSeconds > 0 ? cb.fsrSeconds : 0, SPI_REGEN = FSR ? (cb.spiritRegenBase + cb.spiritRegenPerSpi * stats.spi) / 2 : 0;
+  const FSR = cb.fsrSeconds > 0 ? cb.fsrSeconds : 0, SPI_REGEN = FSR ? WL.spiritRegen2s(cb, stats.spi) / 2 : 0;
 
   const tvCache = {};
   function tv(key, field) {

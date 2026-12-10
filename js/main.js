@@ -263,7 +263,8 @@ function buildConfig() {
   if (!code && cfg.gearMode === 'maxBis') MAX_EXTRA.forEach(function (k) { if (cfg.consumables[k]) cfg.consumables[k].on = true; });
   Object.keys(cfg.consumables).forEach(function (k) {
     const c = cfg.consumables[k];
-    if (c.on && c.explosive) { c.on = false; leftOut.push(c.name); }
+    // Sim v250: the Arcanite Dragonling (a guardian at the pull) is not played here either.
+    if (c.on && (c.explosive || c.guardian)) { c.on = false; leftOut.push(c.name); }
   });
   // Sim v248: your demon's utility spells are not played here, so they are switched off - for you and for the sim average.
   // Demon Armor is played; Fire Shield on the tank, Soul Harvesting adds and damage to your demon come from the Fight panel

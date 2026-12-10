@@ -5,6 +5,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-10
+- Mana from Spirit follows the Warlock SIM's new formula, measured on Forever characters: Spirit / 2 every 2 seconds
+  up to 50 Spirit, 12.5 + Spirit / 4 above it (was 8 + Spirit / 4). Still only after 5 seconds without spending mana.
+- The Warlock SIM's new Arcanite Dragonling is not played here: an imported settings code that has it on gets it
+  switched off, and it is listed after the import.
+
 ### 2026-12-09
 - The Warlock SIM has a new setting, your distance to the boss. Here you stand where you walk and every spell's range
   (with Grim Reach and Destructive Reach) is checked against where you really are, so an imported settings code's

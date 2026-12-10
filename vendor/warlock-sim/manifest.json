@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "336726a",
-    "subject":  "v249: your distance to the boss; Grim Reach and Destructive Reach; Health Funnel icon (round 331)",
+    "commit":  "21e9ea7",
+    "subject":  "v250: Spirit regen, two Emblems share one buff, Arcanite Dragonling (round 332)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-09 22:15",
+    "synced":  "2026-12-10 01:53",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
