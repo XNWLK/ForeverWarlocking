@@ -785,7 +785,7 @@ function resultPicture(how, button) {
   Object.keys(res.bySpell).forEach(function (k) { const base = k.replace(/^x\d+:/, ''); if (res.bySpell[k].dmg > 0) sums[base] = (sums[base] || 0) + res.bySpell[k].dmg; });
   const spells = Object.keys(sums).sort(function (a, b) { return sums[b] - sums[a]; }).slice(0, 3).map(function (k) {
     const pet = k.indexOf('pet:') === 0;
-    const tr = /^trinket:(\d+)$/.exec(k), trName = tr && WL.TRINKET_FX && WL.TRINKET_FX[tr[1]] ? WL.TRINKET_FX[tr[1]].name : null;   // a trinket's own hits
+    const tr = /^trinket:(\d+)$/.exec(k), trFx = tr && ((WL.TRINKET_FX && WL.TRINKET_FX[tr[1]]) || (WL.ITEM_FX && WL.ITEM_FX[tr[1]])), trName = trFx ? trFx.name : null;   // a trinket's own hits
     return { name: combat.spells[k] ? combat.spells[k].name : CARD_NAMES[k] || trName || k, pct: 100 * sums[k] / res.total,
              icon: WL.ICONS[CARD_ICONS[k]] || (pet ? WL.ICONS['pet_' + character.build.pet] : iconFor(k)) || '' };
   });

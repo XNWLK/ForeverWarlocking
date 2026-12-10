@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "21e9ea7",
-    "subject":  "v250: Spirit regen, two Emblems share one buff, Arcanite Dragonling (round 332)",
+    "commit":  "496b52a",
+    "subject":  "v251: raid loot in the gear builder, +30 Spell Power one-hand enchant in Phase 1, Sageblade pre-raid lists (round 333)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-10 01:53",
+    "synced":  "2026-12-11 00:52",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

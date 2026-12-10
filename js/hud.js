@@ -494,8 +494,7 @@ export function createHud(WL, handlers) {
     if (s.healthCost) rows.push(['Costs ' + whole(s.healthCost) + ' health', '']);
     const notes = [yours(key)];
     if (key === 'lifeTap') {                               // what a tap gives you, and when the sim taps with this build
-      const better = talentValue('improvedLifeTap', 'manaPct') || 0;
-      notes.push({ text: 'For you: about ' + whole((s.manaBase + c.stats.spi) * (1 + better / 100)) + ' mana a tap.', yours: true });
+      notes.push({ text: 'For you: about ' + whole(combat.tapGain()) + ' mana a tap.', yours: true });   // with Improved Life Tap and set bonuses (sim v251)
       ['lifeTapNeed', 'lifeTapBelow', 'lifeTapPet'].forEach(function (action) {
         if (WL.expandGroups(c.build).indexOf(action) >= 0 && WL.actionLabel) notes.push('This build in the sim: ' + WL.actionLabel(c.build, action) + '.');
       });
@@ -761,7 +760,8 @@ export function createHud(WL, handlers) {
     if (key === 'touchOfTheGrave') return 'Touch of the Grave';
     if (key === 'pet:brand') return 'Demonic Brand';
     const tr = /^trinket:(\d+)$/.exec(key);                       // a trinket's own hits (Zarla's Snack Pouch)
-    if (tr && WL.TRINKET_FX && WL.TRINKET_FX[tr[1]]) return WL.TRINKET_FX[tr[1]].name;
+    const trFx = tr && ((WL.TRINKET_FX && WL.TRINKET_FX[tr[1]]) || (WL.ITEM_FX && WL.ITEM_FX[tr[1]]));   // Book of the Dead is an ITEM_FX (off hand)
+    if (trFx) return trFx.name;
     if (PET_ATTACK[key]) return getName(character.build.pet) + ': ' + PET_ATTACK[key].charAt(0).toUpperCase() + PET_ATTACK[key].slice(1);
     return key;
   }

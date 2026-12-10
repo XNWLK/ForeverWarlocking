@@ -341,7 +341,9 @@ export function createCombat(opts) {
     return true;
   }
   // What one Life Tap gives (before the bar's limit).
-  function tapGain() { return (SPELLS.lifeTap.manaBase + stats.spi) * (1 + tv('improvedLifeTap', 'manaPct') / 100); }
+  // Sim v251: + the sets' Life Tap bonus (Demonheart Raiment 5: 20%), added to Improved Life Tap's.
+  const GEAR_TAP = WL.gearTapPct ? WL.gearTapPct(cfg) : 0;
+  function tapGain() { return (SPELLS.lifeTap.manaBase + stats.spi) * (1 + (tv('improvedLifeTap', 'manaPct') + GEAR_TAP) / 100); }
   // A DoT that still had time left is cast over (or pushed off by another Bane): the ticks it had left are lost.
   // Kept for the review; it changes nothing in the fight.
   function noteClip(ti, oldKey, by) {
@@ -1149,7 +1151,9 @@ export function createCombat(opts) {
   const MANA_ITEMS = CONS.filter(function (c) { return c.manaRestore; });
   // Sim (Max Pre-BiS, 2026-11-24): its lists also hold 'dmgOver' (Zarla's Snack Pouch: a summoned whelp's hits) and 'hit'
   // (Eye of the Beast: + spell hit while up), so those use kinds are played too. Other kinds are in no Pre-BiS list.
-  const TR_KINDS = { crit: 1, hit: 1, dmgOver: 1 };
+  // Sim v251 (its round 333): the Realistic lists of Shadow Demo and Wrack DS hold Book of the Dead in the off hand ('melee':
+  // a Summoned Skeleton swinging for 60 s; WL.equippedTrinkets lists the off hand's use after the trinkets, slot 'offHand').
+  const TR_KINDS = { crit: 1, hit: 1, dmgOver: 1, melee: 1 };
   const TRK = (WL.equippedTrinkets ? WL.equippedTrinkets(cfg) : []).filter(function (x) { return x.fx.use && TR_KINDS[x.fx.use.kind] && WL.fxOn(cfg, x.fx.use); });   // sim v207: an onlyVs effect is never used where it does nothing
   const TRU = (cfg.options && cfg.options.trinketUse) || {}, trUntil = {};
   // The engine's trUse, once ready and allowed: its cooldown, its buff (Golden Banana's durZones kept for the form), and
@@ -1164,6 +1168,10 @@ export function createCombat(opts) {
       row('trinket:' + x.id).casts++;
       const f0 = u.first != null ? u.first : u.every;   // sim v222 (its round 258): `first` = when the first shot lands
       for (let si = 0; si < u.shots; si++) push({ t: S.t + f0 + si * u.every, o: 0, type: 'trShot', slot: x.slot });
+    }
+    if (u.kind === 'melee') {                                        // sim v251: Book of the Dead - a swing from `first` s, every `every` s while it lasts
+      row('trinket:' + x.id).casts++;
+      for (let mt = u.first; mt < u.duration - EPS; mt += u.every) push({ t: S.t + mt, o: 0, type: 'trSwing', slot: x.slot });
     }
   }
   // Sim v191 (its round 219): "Activate trinket" in the priority list uses every ready on-use trinket (not the mana ones)
@@ -1269,6 +1277,23 @@ export function createCombat(opts) {
     const crit = R.crit() * 100 < stats.critPct;
     if (crit) amt *= cb.critMultiplier;
     deal(key, amt, crit, false, ti, look);
+  }
+  // The engine's trSwing (sim v251: Book of the Dead's Summoned Skeleton): its own one-roll table on R.proc (miss, dodge,
+  // glancing at glanceDmgPct, hit; never a crit), then the amount on R.proc; Physical, the boss's armor; no spell power, no
+  // demon buffs, no Brand charge. It hits the engine's boss like trHit. Booked on the item's row.
+  function trSwing(x, u) {
+    let ti = 0;
+    for (let i = 1; i <= N && !ti; i++) if (alive(i)) ti = i;
+    if (!ti) return;
+    const key = 'trinket:' + x.id, r = row(key), look = { school: 'physical', name: x.fx.name, trinket: true, melee: true };
+    if (immuneTo(ti, 'physical')) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
+    const roll = R.proc() * 100;
+    if (roll < u.missPct + u.dodgePct) { r.misses++; emit(Object.assign({ type: 'miss', key: key, target: ti, dodge: roll >= u.missPct || undefined }, look)); return; }
+    r.landed++;
+    let amt = (u.min + (u.max - u.min) * R.proc()) * WL.fxMult(cfg, u) * (1 - armorRed);
+    const glance = roll < u.missPct + u.dodgePct + u.glancePct;
+    if (glance) { amt *= u.glanceDmgPct / 100; r.glances = (r.glances || 0) + 1; }
+    deal(key, amt, false, false, ti, Object.assign({ glance: glance || undefined }, look));
   }
   // Revelation, sim v209 (its round 243): + pct % crit for 15 s (a new trigger while it is up starts the 15 s again).
   //  * Trigger: a landed direct hit that does not crit (any target) and each landed Hellfire / Rain of Fire tick that does
@@ -1685,6 +1710,9 @@ export function createCombat(opts) {
     } else if (ev.type === 'trShot') {                   // one shot of a summoned helper (sim, Max Pre-BiS, 2026-11-24: Zarla's whelp)
       const tx = TRK.filter(function (q) { return q.slot === ev.slot; })[0];
       if (tx) trHit(tx, tx.fx.use);
+    } else if (ev.type === 'trSwing') {                  // one swing of Book of the Dead's skeleton (sim v251)
+      const tx = TRK.filter(function (q) { return q.slot === ev.slot; })[0];
+      if (tx) trSwing(tx, tx.fx.use);
     } else if (ev.type === 'dmgTaken') {
       takeHit();
       push({ t: S.t + HIT, o: 1, type: 'dmgTaken' });
@@ -1886,7 +1914,7 @@ export function createCombat(opts) {
       castTime: castTime, gcd: gcd,
       dotWorth: function () { return null; },
       canSwap: function () { return false; },
-      tapGain: function () { return (SPELLS.lifeTap.manaBase + stats.spi) * (1 + tv('improvedLifeTap', 'manaPct') / 100); },
+      tapGain: tapGain,
       petSpellCost: function () { return P && P.c.spell ? P.c.spell.cost : Infinity; },
       petMana: function () { return P ? Math.min(P.maxMana, P.mana + P.regen * (S.t - P.lastRegen)) : Infinity; },
       // The sim's lifeTapNeed (2026-10-28): the mana the rest of the fight needs at the rate it went down so far (Life Tap's

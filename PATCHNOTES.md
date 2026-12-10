@@ -5,6 +5,14 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-11
+- New weapons in the gear you fight in, as in the Warlock SIM: every build wields Sageblade (+30 Spell Power enchant),
+  with Book of the Dead in the off hand for Shadow Demo and Wrack DS and Therazane's Touch for the other three.
+- Book of the Dead is used by itself with your other cooldowns: a skeleton fights the target for 60 seconds. Its hits
+  show in the log, the meter and the review.
+- Demonheart Raiment (5 pieces, from an imported settings code): Life Tap gives 20% more mana.
+- The build list follows the sim's new numbers: Shadow Demo is now second.
+
 ### 2026-12-10
 - Mana from Spirit follows the Warlock SIM's new formula, measured on Forever characters: Spirit / 2 every 2 seconds
   up to 50 Spirit, 12.5 + Spirit / 4 above it (was 8 + Spirit / 4). Still only after 5 seconds without spending mana.
