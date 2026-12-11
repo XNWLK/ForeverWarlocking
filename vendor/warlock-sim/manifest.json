@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "9d7506d",
-    "subject":  "v253: Phase 1 BiS searched again, level resistance off by default, set bonuses in next gear (rounds 335-337)",
+    "commit":  "b4f1937",
+    "subject":  "v254: crafted Demonheart pieces count toward Demonheart Raiment and are suggested in next gear (round 338)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-11 03:22",
+    "synced":  "2026-12-11 06:29",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
