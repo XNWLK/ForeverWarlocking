@@ -506,6 +506,7 @@ export function createCombat(opts) {
   // auras, no Curse of the Elements, no Improved Shadow Bolt, no Shadow and Flame. No spell power, no crit, no resist.
   // key: the landing spell - Rain of Fire's cast never procs it (castNoTog; sim v209, its round 244).
   function touchOfTheGrave(ti, key) {
+    if (PRC.length) { if (ti > 1) trOnLandX(ti, key); else trOnCast(key); }   // sim v252: proc trinkets first (the engine's hook)
     if (key && SPELLS[key].castNoTog) return;
     if (TOG && !(S.togReady > S.t + EPS) && R.proc() * 100 < TOG.chancePct) {
       S.togReady = S.t + (TOG.icd || 0);
@@ -608,8 +609,8 @@ export function createCombat(opts) {
     r.landed++;
     if (key === 'baneOfAgony') { S.ampUp = false; if (AMP_BTN) delete S.buffs.amplifyCurse; }   // Amplify Curse spent on a Bane that landed
     if (s.kind === 'utility') {
-      if (key === 'curseOfElements') { if (debuff(ti, 'coex')) curseOff(ti, 'curseOfExhaustion', key); t.deb.coe = S.t + s.duration; emit({ type: 'apply', key: key, target: ti }); }
-      else if (key === 'curseOfExhaustion') coexLand(ti);   // sim v248
+      if (key === 'curseOfElements') { if (debuff(ti, 'coex')) curseOff(ti, 'curseOfExhaustion', key); t.deb.coe = S.t + s.duration; emit({ type: 'apply', key: key, target: ti }); if (PRC_CURSE) trOnCurse(key, ti); }
+      else if (key === 'curseOfExhaustion') { coexLand(ti); if (PRC_CURSE) trOnCurse(key, ti); }   // sim v248; v252: a curse rolls the onCurse procs
       if (ti === 1) jowProc();
       return true;
     }
@@ -1057,6 +1058,7 @@ export function createCombat(opts) {
         return;
       }
       r.landed++;
+      landCT = 0;                                          // sim v252: a channel prices its procs as an instant
       // Sim v209 (its round 244): Hellfire's cast targets you and rolls no procs (castOnSelf: no Touch of the Grave, no
       // Judgement of Wisdom); Rain of Fire's cast rolls them, except Touch of the Grave (castNoTog, in touchOfTheGrave).
       if (!s.castOnSelf) touchOfTheGrave(ti, key);
@@ -1082,6 +1084,7 @@ export function createCombat(opts) {
       if (e.cd) S.cds[key] = S.t + e.cd;
       const spent = commit(key, undefined, price);
       const rvt = REV ? revTake(key) : false;              // sim v209: an instant takes Revelation when cast
+      landCT = castT;
       land(key, spent.castMult, ti, eurekaAt(key, S.t), rvt, nfc);
     }
     S.decideSeq = order++;
@@ -1264,19 +1267,49 @@ export function createCombat(opts) {
   // (× boss type / zone), your spell hit (hitNow) and sheet crit (× critMultiplier), Curse of the Elements on Shadow / Fire
   // / Arcane / Frost. It hits the engine's boss: dummy 1, or the first one standing once it fell. One row for all targets.
   const COE_SCHOOLS = { shadow: 1, fire: 1, arcane: 1, frost: 1 };
-  function trHit(x, u) {
-    let ti = 0;
+  // Sim v252: tx > 1 = on that extra target (a proc that rolled there); a school list (Prism of Duality: Nature or Arcane)
+  // picks one on R.proc after the amount, as the engine's trHit.
+  function trHit(x, u, tx) {
+    let ti = tx > 1 && alive(tx) ? tx : 0;
     for (let i = 1; i <= N && !ti; i++) if (alive(i)) ti = i;
     if (!ti) return;
-    const key = 'trinket:' + x.id, r = row(key), school = u.school || 'fire', look = { school: school, name: x.fx.name, trinket: true };
-    if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
+    const many = Array.isArray(u.school), key = 'trinket:' + x.id, r = row(key);
+    let school = many ? u.school[0] : u.school || 'fire', look = { school: school, name: x.fx.name, trinket: true };
+    if (!many && immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
     if (R.hit() * 100 >= hitNow()) { r.misses++; emit(Object.assign({ type: 'miss', key: key, target: ti }, look)); return; }
     r.landed++;
     let amt = (u.min + (u.max - u.min) * R.proc()) * WL.fxMult(cfg, u);
+    if (many) {
+      school = WL.pickSchool(u.school, R.proc()); look = { school: school, name: x.fx.name, trinket: true };
+      if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
+    }
     if (debuff(ti, 'coe') && COE_SCHOOLS[school]) amt *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
     const crit = R.crit() * 100 < stats.critPct;
     if (crit) amt *= cb.critMultiplier;
     deal(key, amt, crit, false, ti, look);
+  }
+  // Sim v252 (its Phase 1 BiS lists): proc trinkets that hit (kind 'dmg': Prism of Duality), as the engine's trOnCast /
+  // trOnLandX / trOnCurse. Chance: WL.procChancePct (ppm on the landing cast's cast time landCT, at least minCast; a channel
+  // as an instant, an area channel on its own share); icd only on the boss's roll. Other proc kinds are in no list: not here.
+  const PRC = (WL.equippedTrinkets ? WL.equippedTrinkets(cfg) : []).filter(function (x) { const p = x.fx.proc; return p && p.kind === 'dmg' && !p.onDamage && !p.onManaCast && WL.fxOn(cfg, p); })
+    .map(function (x) { return { slot: x.slot, id: x.id, fx: x.fx, p: x.fx.proc, icdUntil: -Infinity }; });
+  const PRC_CURSE = PRC.some(function (x) { return x.p.onCurse; });
+  let landCT = 0;
+  function procPct(p, key) { return WL.procChancePct(p, key ? SPELLS[key] : null, landCT); }
+  function trOnCast(key) {                                           // a landing on the boss (the engine's target 1)
+    PRC.forEach(function (x) {
+      const p = x.p;
+      if (p.icd && S.t < x.icdUntil - EPS) return;
+      if (R.proc() * 100 >= procPct(p, key)) return;
+      if (p.icd) x.icdUntil = S.t + p.icd;
+      trHit(x, p);
+    });
+  }
+  function trOnLandX(ti, key) {                                      // a landing on an extra target: perTarget procs only
+    PRC.forEach(function (x) { if (x.p.perTarget && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });
+  }
+  function trOnCurse(key, ti) {                                      // a landed curse / Bane of Havoc's cast: onCurse procs
+    PRC.forEach(function (x) { if (x.p.onCurse && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });
   }
   // The engine's trSwing (sim v251: Book of the Dead's Summoned Skeleton): its own one-roll table on R.proc (miss, dodge,
   // glancing at glanceDmgPct, hit; never a crit), then the amount on R.proc; Physical, the boss's armor; no spell power, no
@@ -1449,6 +1482,7 @@ export function createCombat(opts) {
     if (!check) { noteClip(ti, 'baneOfAgony', 'baneOfHavoc'); noteClip(ti, 'baneOfDoom', 'baneOfHavoc'); delete T[ti].dots.baneOfAgony; delete T[ti].dots.baneOfDoom; }
     engage(ti);                                                       // the fight begins with it, as with any instant
     S.havoc = { target: ti, expires: S.t + SPELLS.baneOfHavoc.duration };
+    if (PRC_CURSE) { landCT = 0; trOnCurse('baneOfHavoc', ti); }   // sim v252: a harmful cast (an instant: the chance on minCast)
     row('baneOfHavoc').casts++;
     S.presses.push({ t: S.t, k: 'baneOfHavoc', target: ti });
     S.gcdStart = S.t; S.gcdReady = S.t + gcd();
@@ -1693,6 +1727,7 @@ export function createCombat(opts) {
       }
       const spent = commit(c.key, c.decimation, c.cost);
       const rvl = REV ? revTake(c.key) : false;            // sim v209: Revelation is taken when the cast completes (no travel time here)
+      landCT = c.full || 0;                                // sim v252: the cast time it started with (a proc's chance per minute)
       land(c.key, spent.castMult, c.target, eurekaAt(c.key, S.t), rvl);   // finished now: inside Eureka! or not
     } else if (ev.type === 'dotTick') {
       const d = T[ev.target].dots[ev.key];

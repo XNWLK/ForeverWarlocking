@@ -121,8 +121,12 @@ function withPet(build, pet) {
 // buffs and consumables: the potion, the rune, the Weakness Analyzer and Revelation, which the game uses by itself).
 // A third: the sim's Max Pre-BiS gear (gearMode 'maxBis', sim 2026-11-24), with Zarla's Snack Pouch (a summoned whelp's
 // five hits) on every build and Eye of the Beast (+ spell hit while up) on Incinerate Pandemic.
-const BASES = [{ name: 'plain', make: () => JSON.parse(JSON.stringify(WL.DEFAULT_CONFIG)) }, { name: 'page', make: () => WL.pageDefaultConfig() },
-               { name: 'max', make: () => { const c = WL.pageDefaultConfig(); c.gearMode = 'maxBis'; return c; } }];
+// A fourth (sim v252): Phase 1 BiS (gearMode 'p1Bis', the sim page's and the game's default since then): Prism of Duality's
+// proc on four builds, Demonheart Raiment, Revelation and Book of the Dead on Shadow Demo. 'page' stays Realistic Pre-BiS.
+const BASES = [{ name: 'plain', make: () => JSON.parse(JSON.stringify(WL.DEFAULT_CONFIG)) },
+               { name: 'page', make: () => { const c = WL.pageDefaultConfig(); c.gearMode = 'preBis'; return c; } },
+               { name: 'max', make: () => { const c = WL.pageDefaultConfig(); c.gearMode = 'maxBis'; return c; } },
+               { name: 'p1', make: () => { const c = WL.pageDefaultConfig(); c.gearMode = 'p1Bis'; return c; } }];
 for (const base of BASES) {
 for (const scene of SCENES) {
   if (scene.bases && scene.bases.indexOf(base.name) < 0) continue;

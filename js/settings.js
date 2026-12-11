@@ -19,7 +19,7 @@ const DEFAULTS = {
   bosses: {},                          // per boss fight: { best: { pct, dps, grade } (a run you lived through), beat: true once you had 100% of the sim }
   demonLook: 'usual', rewardsSeen: [], // the Succubus's look (a boss reward), and the rewards you were already told about
   uiScale: 1, colorBlind: false,       // the interface's size (0.8 to 1.4), and colours that do not lean on red against green
-  gearPreset: 'preBis'                 // the gear every build wears: 'preBis' (Realistic Pre-BiS) | 'maxBis' (Max Pre-BiS); an imported code with gear of its own wins
+  gearPreset: 'p1Bis'                  // the gear every build wears: 'p1Bis' (Phase 1 BiS, the default) | 'preBis' (Realistic Pre-BiS) | 'maxBis' (Max Pre-BiS); an imported code with gear of its own wins
 };
 
 let saved = {};

@@ -232,8 +232,8 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 // The consumables Max Pre-BiS adds to the page's defaults (buildConfig): +15 Stamina and +25 Intellect, on top of everything.
 const MAX_EXTRA = ['rumseyRumBlackLabel', 'cerebralCortex'];
 
-// The settings of the fight: the DPS sim page's defaults (since its v181: each build in its own Pre-BiS gear - here
-// Realistic or Max, as chosen in the bar on the right -, ideal
+// The settings of the fight: the DPS sim page's defaults (since its v252: each build in its own Phase 1 BiS gear - here
+// Phase 1 BiS, Realistic or Max Pre-BiS, as chosen in the bar on the right -, ideal
 // Phase 1 raid buffs and consumables), then an imported settings code, then the fight options. The Spellblasting potion,
 // mana potions and runes are used by themselves at the sim's moments (js/combat.js). Explosives, Power Infusion, Mana
 // Tide and Innervate are not playable here, so they are switched off - for you and for the sim average.
@@ -252,10 +252,11 @@ function buildConfig() {
        'hitEvery', 'latencyMs', 'travelMs', 'lifeTapWhileMoving'].forEach(function (k) { cfg.fight[k] = base[k]; });
     } catch (e) { /* a code that no longer decodes is ignored */ }
   }
-  // The gear choice (bar on the right): every build in its own Realistic or Max Pre-BiS list (the vendored WL.cfgFor
-  // applies it, here and in the sim-average worker, which gets a copy of this config). A code with gear of its own
+  // The gear choice (bar on the right): every build in its own Phase 1 BiS, Realistic or Max Pre-BiS list (the vendored
+  // WL.cfgFor applies it, here and in the sim-average worker, which gets a copy of this config). A code with gear of its own
   // (gearMode null after WL.applySettings: the sim's Custom gear) keeps it, and the choice is not in use.
-  gearCustom = !(cfg.gearMode === 'preBis' || cfg.gearMode === 'maxBis');
+  // Sim v252: its page default is 'p1Bis' (Phase 1 BiS) - a list mode too, not Custom gear; here it gives way to the choice.
+  gearCustom = !(cfg.gearMode === 'preBis' || cfg.gearMode === 'maxBis' || cfg.gearMode === 'p1Bis');
   if (!gearCustom) cfg.gearMode = gearPreset();
   // Max Pre-BiS also brings the best Rumsey Rum and Cerebral Cortex Compound (Xn, 2026-12-03: "yes" to having the sim's
   // Max preset rum and Cortex on the game's Max button too; the sim's v238 added them to its Max buffs). Only without a
@@ -302,10 +303,13 @@ function buildConfig() {
   cfg.fight.soulHarvestEvery = fight.soulHarvestEvery > 0 ? fight.soulHarvestEvery : 0;
   return cfg;
 }
-// The gear choice as it is kept, and whether the fight that is set up wears Max Pre-BiS (keys of bests and history).
-function gearPreset() { return getSetting('gearPreset') === 'maxBis' ? 'maxBis' : 'preBis'; }
-function gearName(mode) { return mode === 'maxBis' ? 'Max Pre-BiS' : 'Realistic Pre-BiS'; }
-function maxGear() { return !!config && config.gearMode === 'maxBis'; }
+// The gear choice as it is kept ('preBis' and 'maxBis' as stored; anything else, as before any choice was made, is
+// Phase 1 BiS, the default since the sim's v252), and its name.
+function gearPreset() { const g = getSetting('gearPreset'); return g === 'maxBis' || g === 'preBis' ? g : 'p1Bis'; }
+function gearName(mode) { return mode === 'maxBis' ? 'Max Pre-BiS' : mode === 'p1Bis' ? 'Phase 1 BiS' : 'Realistic Pre-BiS'; }
+// The gear the fight that is set up wears, as a short tag for the names of bests, curves and history: 'max' (Max Pre-BiS),
+// 'p1' (Phase 1 BiS), '' (Realistic Pre-BiS or an imported code's own gear: the names they always had).
+function gearTag() { const m = config && config.gearMode; return m === 'maxBis' ? 'max' : m === 'p1Bis' ? 'p1' : ''; }
 function fightOptions() {
   const none = { timed: false, seconds: 180, endless: '', moveEvery: 0, moveDuration: 0, hitEvery: 0, petDmgTaken: 0, fireShield: false, tankHitEvery: 3, soulHarvestEvery: 0 };
   const f = challenge ? Object.assign(none, challenge.fight) : Object.assign(none, getSetting('fight') || {});
@@ -406,7 +410,7 @@ const extras = createExtras(WL, {
     hud.log('Fight: ' + p.name + '.', 'proc');
   },
   onGear: function (mode) {
-    setSetting('gearPreset', mode === 'maxBis' ? 'maxBis' : 'preBis');
+    setSetting('gearPreset', mode === 'maxBis' || mode === 'preBis' ? mode : 'p1Bis');
     newCharacter();
     hud.log('Gear: ' + gearName(gearPreset()) + '.' + (gearCustom ? ' Not in use while your imported settings code brings its own gear (Import, Remove both, to go back).' : ''), 'proc');
   },
@@ -524,7 +528,7 @@ function fightKey() {
   return [b.custom ? 'c' + hash(getSetting('buildCode')) : b.key, character.raceKey, targets, f.endless ? 'e' + f.endless : f.timed ? 't' + f.seconds : 'h' + character.dummyHealth,
           f.moveEvery > 0 && f.moveDuration > 0 ? 'm' + f.moveEvery + '-' + f.moveDuration : '', f.hitEvery > 0 ? 'x' + f.hitEvery : '',
           code ? 's' + hash(code) : '', late ? 'l' + late : '',
-          combat.state.precastKey ? 'p' + combat.state.precastKey : ''].concat(talentParts(f)).concat(maxGear() ? ['gmax'] : []).join('|');
+          combat.state.precastKey ? 'p' + combat.state.precastKey : ''].concat(talentParts(f)).concat(gearTag() ? ['g' + gearTag()] : []).join('|');
 }
 // The Fight panel's talent options (sim v248) that are on: a part each in the names of bests (none when all are off, so
 // older bests keep their names).
@@ -535,9 +539,9 @@ function talentParts(f) {
   if (f.soulHarvestEvery > 0) p.push('sh' + f.soulHarvestEvery);
   return p;   // a fight opened with a precast has its own best
 }
-// Max Pre-BiS gear adds a part to the names of bests, curves and history ('gmax'), so those fights are never compared
-// with ones in Realistic Pre-BiS; Realistic (and an imported code's own gear) keeps the names it always had.
-function gearPart() { return maxGear() ? '|gmax' : ''; }
+// Max Pre-BiS and Phase 1 BiS gear add a part to the names of bests, curves and history ('gmax', 'gp1'), so fights in
+// one gear are never compared with ones in another; Realistic (and an imported code's own gear) keeps the names it always had.
+function gearPart() { return gearTag() ? '|g' + gearTag() : ''; }
 // The name your results in this fight are kept under (the progress chart in the review, the curve of your best):
 // a fight you set up yourself by everything that changes its numbers, a challenge by itself, the build and the race.
 function resultKey() {
@@ -591,7 +595,7 @@ function showBest() {
   const curveKey = bestKey(), curve = curveKey ? getStore('curves')[curveKey] || null : null;
   if (challenge) {
     const d = challenge.drill ? (getSetting('drills') || {})[challenge.id] : null;
-    raceBest = d ? curve || (!d.g === !maxGear() ? { pace: d.dps } : null) : null;   // a best's average pace only in the same gear (d.g: set in Max Pre-BiS)
+    raceBest = d ? curve || ((d.g || '') === gearTag() ? { pace: d.dps } : null) : null;   // a best's average pace only in the same gear (d.g: 'max' / 'p1', none in Realistic Pre-BiS)
   } else {
     const mine = (getSetting('bests') || {})[fightKey()];
     raceBest = mine ? curve || { pace: mine.dps } : null;   // a best from before curves were kept: its average pace
@@ -679,7 +683,7 @@ const panels = createPanels({
       try {
         const decoded = WL.decodeSettings(settingsCode);
         settingsInfo = WL.describeSettings(decoded);
-        codeGear = decoded.gm === 'preBis' || decoded.gm === 'maxBis' ? decoded.gm : null;   // a code made with one of the sim's two Pre-BiS presets sets the gear choice
+        codeGear = decoded.gm === 'p1Bis' || decoded.gm === 'preBis' || decoded.gm === 'maxBis' ? decoded.gm : null;   // a code made with one of the sim's three gear presets sets the gear choice
       }
       catch (e) { lines.push('Settings: ' + e.message + '.'); bad = true; settingsCode = getSetting('settingsCode'); }
     }
@@ -718,10 +722,10 @@ function challengeResult() {
   const seconds = combat.fightSeconds(), dps = seconds > 0 ? combat.result.total / seconds : 0, pct = Math.round(100 * dps / simResult.dps);
   const out = { name: challenge.name, grade: diedOf ? 'D' : gradeFor(pct), pct: pct, dps: dps };   // dying in a boss fight is never better than a D
   out.line = 'Forever Warlocking · ' + challenge.name + ' · ' + character.build.short + ' · ' + WL.RACES[character.raceKey].name + ' · ' +
-    Math.round(dps).toLocaleString('en-US') + ' DPS · ' + pct + '% of the sim (' + out.grade + ')' + (maxGear() ? ' · Max Pre-BiS' : '');
+    Math.round(dps).toLocaleString('en-US') + ' DPS · ' + pct + '% of the sim (' + out.grade + ')' + (gearTag() ? ' · ' + gearName(config.gearMode) : '');
   if (challenge.drill) {
     const all = Object.assign({}, getSetting('drills')), old = all[challenge.id];
-    if (!old || pct > old.pct) { all[challenge.id] = Object.assign({ grade: out.grade, pct: pct, dps: Math.round(dps) }, maxGear() ? { g: 'max' } : {}); setSetting('drills', all); out.record = true; extras.refreshDrills(); saveBestCurve(); }
+    if (!old || pct > old.pct) { all[challenge.id] = Object.assign({ grade: out.grade, pct: pct, dps: Math.round(dps) }, gearTag() ? { g: gearTag() } : {}); setSetting('drills', all); out.record = true; extras.refreshDrills(); saveBestCurve(); }
     out.best = all[challenge.id];
     showBest();
   }
@@ -837,7 +841,7 @@ function showReview() {
 // ---------- the fight history: your last fights, to open again later (js/fights.js) ----------
 // What the fight was, in a few words: a challenge by its name, your own fight by its dummies, length or health and options.
 function fightTitle() {
-  if (challenge) return challenge.name + (maxGear() ? ', Max Pre-BiS' : '');
+  if (challenge) return challenge.name + (gearTag() ? ', ' + gearName(config.gearMode) : '');
   const f = fightOptions(), parts = [targets + (targets === 1 ? ' dummy' : ' dummies')];
   parts.push(f.endless ? (f.endless === 'execute' ? 'infinite health in execute range' : 'infinite health')
     : f.timed ? Math.round(f.seconds) + ' s' : Number(getSetting('dummyHealth') || 0).toLocaleString('en-US') + ' health');
@@ -846,7 +850,7 @@ function fightTitle() {
   if (f.petDmgTaken > 0) parts.push('demon takes ' + f.petDmgTaken + ' a second');
   if (f.fireShield) parts.push('Fire Shield on the tank');
   if (f.soulHarvestEvery > 0) parts.push('an add every ' + f.soulHarvestEvery + ' s');
-  if (maxGear()) parts.push('Max Pre-BiS');
+  if (gearTag()) parts.push(gearName(config.gearMode));
   return parts.join(', ');
 }
 // Keeps the fight that just ended: once the sim's number is in, or without it when the fight is left before (force).
@@ -1187,7 +1191,7 @@ function newCharacter() {
     racial: combat.racial(), dummyHealth: dummyHealth, executePct: config.fight.executePct, targets: targets,
     builds: allBuilds(), timed: fight.timed, endless: fight.endless,
     petHurts: config.fight.petDmgTaken > 0,                 // your demon takes damage in this fight (its health bar shows numbers)
-    gearMode: config.gearMode, gearChoice: gearPreset(), gearCustom: gearCustom,   // the gear worn ('preBis' | 'maxBis' | an imported code's own), the choice kept, whether that choice is in use
+    gearMode: config.gearMode, gearChoice: gearPreset(), gearCustom: gearCustom,   // the gear worn ('p1Bis' | 'preBis' | 'maxBis' | an imported code's own), the choice kept, whether that choice is in use
     maxRange: Math.max.apply(null, ranges.concat([0])),
     lessonKey: build.custom ? 'c' + hash(getSetting('buildCode')) : build.key,  // lessons and progress are kept per build
     // A boss fight names its targets and sums the adds in the meter.
@@ -1535,7 +1539,7 @@ if (shared) {
   if (shared.fight) setSetting('fight', shared.fight);
   if (shared.latency != null || shared.fight) setSetting('latency', shared.latency || 0);
   if (shared.fight) setSetting('settingsCode', shared.settingsCode || '');
-  setSetting('gearPreset', shared.gear);                  // a link without gear= is Realistic Pre-BiS
+  setSetting('gearPreset', shared.gear);                  // gear=p1 Phase 1 BiS, gear=max Max Pre-BiS; a link without gear= is Realistic Pre-BiS (made before Phase 1 BiS)
 }
 // A share link pasted into the address bar while the page is open only changes the part after the #: load it properly.
 window.addEventListener('hashchange', function () { if (/(^#|&)v=1(&|$)/.test(window.location.hash)) window.location.reload(); });

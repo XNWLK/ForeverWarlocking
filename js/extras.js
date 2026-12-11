@@ -1,7 +1,7 @@
 // The bar on the right and what it switches on or opens:
 //   - the rotation panel (what the sim plays), the race against the sim, mistake callouts;
 //   - the character, talents and buffs sheets - read-only, because all of it comes from the Warlock SIM - and the gear
-//     choice (Realistic or Max Pre-BiS, both the sim's own lists);
+//     choice (Phase 1 BiS, Realistic or Max Pre-BiS, all three the sim's own lists);
 //   - latency, fight presets, the volume, a link to share, and copying the combat log.
 // Challenges (today's fight, drills, scripted encounters and the seeded fight), Lessons and Progress have windows of
 // their own, opened by the buttons on the left.
@@ -130,7 +130,7 @@ function copyText(text, button) {
   else fallback();
 }
 
-// handlers: onChallenge(challenge or null), onPreset(preset), onGear('preBis' | 'maxBis'), onLatency(ms), onVolume(0..1), shareLink() -> address,
+// handlers: onChallenge(challenge or null), onPreset(preset), onGear('p1Bis' | 'preBis' | 'maxBis'), onLatency(ms), onVolume(0..1), shareLink() -> address,
 //           fullLog() -> text, log(text, kind), onRobe(key), onUiScale(0.8..1.4)
 export function createExtras(WL, handlers) {
   let character = null, config = null, leftOut = [], challenge = null;
@@ -211,13 +211,15 @@ export function createExtras(WL, handlers) {
   // The items you wear, when the imported settings come from the Warlock SIM's gear builder. The numbers above
   // already hold them (the sim adds them up into the gear values); this only says what they are.
   function gearList() {
-    if (config && (config.gearMode === 'preBis' || config.gearMode === 'maxBis')) {   // the gear choice (item names are not in the copy)
+    if (config && (config.gearMode === 'p1Bis' || config.gearMode === 'preBis' || config.gearMode === 'maxBis')) {   // the gear choice (item names are not in the copy)
       sheetBody.appendChild(el('h3', 'Your gear'));
-      sheetBody.appendChild(el('p', config.gearMode === 'maxBis'
+      sheetBody.appendChild(el('p', config.gearMode === 'p1Bis'
+        ? 'This build wears its own Phase 1 BiS gear from the Warlock SIM: its Phase 1 best-in-slot list, raid loot included, with their enchants. The numbers above already hold it.'
+        : config.gearMode === 'maxBis'
         ? 'This build wears its own Max Pre-BiS gear from the Warlock SIM: the best Phase 1 items for it, whatever reputation or gold they take, with their enchants.' + (config.consumables && config.consumables.cerebralCortex && config.consumables.cerebralCortex.on && config.consumables.rumseyRumBlackLabel && config.consumables.rumseyRumBlackLabel.on
           ? ' It also brings Rumsey Rum Black Label (+15 Stamina) and Cerebral Cortex Compound (+25 Intellect).' : '') + ' The numbers above already hold it.'
         : 'This build wears its own Realistic Pre-BiS gear from the Warlock SIM: blue Phase 1 items within reach, with their enchants. The numbers above already hold it.', 'hint'));
-      sheetBody.appendChild(el('p', 'Realistic or Max Pre-BiS: the gear choice under Your character in the bar on the right.', 'hint'));
+      sheetBody.appendChild(el('p', 'Phase 1 BiS, Realistic or Max Pre-BiS: the gear choice under Your character in the bar on the right.', 'hint'));
       return;
     }
     const gb = config && config.gearBuilder;
@@ -310,7 +312,7 @@ export function createExtras(WL, handlers) {
   byId('sheetClose').addEventListener('click', function () { sheet.hidden = true; });
   byId('sheetNote').textContent = FROM_SIM;
 
-  // ---------- gear: Realistic or Max Pre-BiS (setting gearPreset; main.js rebuilds the character) ----------
+  // ---------- gear: Phase 1 BiS, Realistic or Max Pre-BiS (setting gearPreset; main.js rebuilds the character) ----------
   const gearButtons = Array.prototype.slice.call(document.querySelectorAll('#gearChoice button[data-gear]'));
   gearButtons.forEach(function (button) {
     button.addEventListener('click', function () {

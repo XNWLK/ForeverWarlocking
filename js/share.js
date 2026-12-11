@@ -7,7 +7,8 @@ const NUMBER = /^\d+(\.\d+)?$/;
 // state: { build, race, dummies, health, fight: { timed, seconds, endless, moveEvery, moveDuration, hitEvery, petDmgTaken,
 //          fireShield, tankHitEvery, soulHarvestEvery (sim v248: pd=, fs=, sh=) }, latency,
 //          buildCode, settingsCode, challenge ('drill:opener' | 'encounter:fireDance' | 'seed:word' | ''),
-//          gear ('preBis' | 'maxBis': the gear choice; carried as gear=max only for Max Pre-BiS) }
+//          gear ('p1Bis' | 'preBis' | 'maxBis': the gear choice; carried as gear=p1 for Phase 1 BiS, gear=max for Max
+//          Pre-BiS, and not at all for Realistic Pre-BiS) }
 export function makeLink(state) {
   const p = new URLSearchParams(), f = state.fight || {};
   p.set('v', '1');
@@ -24,7 +25,8 @@ export function makeLink(state) {
   if (state.buildCode) p.set('bc', state.buildCode);
   if (state.settingsCode) p.set('sc', state.settingsCode);
   if (state.challenge) p.set('play', state.challenge);
-  if (state.gear === 'maxBis') p.set('gear', 'max');      // no gear in the link = Realistic Pre-BiS (links made before the choice)
+  if (state.gear === 'maxBis') p.set('gear', 'max');
+  else if (state.gear === 'p1Bis') p.set('gear', 'p1');   // no gear in the link = Realistic Pre-BiS (links made before the choice, or before Phase 1 BiS)
   return window.location.origin + window.location.pathname + '#' + p.toString();
 }
 
@@ -38,7 +40,7 @@ export function readLink() {
   if (p.get('v') !== '1') return null;
   try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* the link then stays in the address bar */ }
   const out = { build: p.get('build') || '', race: p.get('race') || '', buildCode: p.get('bc') || '', settingsCode: p.get('sc') || '', challenge: p.get('play') || '',
-                gear: p.get('gear') === 'max' ? 'maxBis' : 'preBis' };
+                gear: p.get('gear') === 'max' ? 'maxBis' : p.get('gear') === 'p1' ? 'p1Bis' : 'preBis' };
   const dummies = Number(p.get('dummies'));
   if (dummies >= 1 && dummies <= 3) out.dummies = Math.round(dummies);
   const fight = p.get('fight') || '', amount = fight.slice(1), endless = fight === 'e' ? 'full' : fight === 'x' ? 'execute' : '';

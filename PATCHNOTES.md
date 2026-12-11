@@ -6,12 +6,16 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-12-11
+- New gear choice **Phase 1 BiS**, now the default as in the Warlock SIM: every build in its Phase 1 best-in-slot
+  list, raid loot included. Realistic and Max Pre-BiS are still there. Bests and history are kept apart per gear. If you
+  picked a gear before, your choice stays.
+- Prism of Duality (in the Phase 1 BiS lists) now procs as in the sim: Nature or Arcane damage on your spells and curses.
+- The build list shows the sim's Phase 1 BiS numbers; Shadow Demo is first.
 - New weapons in the gear you fight in, as in the Warlock SIM: every build wields Sageblade (+30 Spell Power enchant),
   with Book of the Dead in the off hand for Shadow Demo and Wrack DS and Therazane's Touch for the other three.
 - Book of the Dead is used by itself with your other cooldowns: a skeleton fights the target for 60 seconds. Its hits
   show in the log, the meter and the review.
 - Demonheart Raiment (5 pieces, from an imported settings code): Life Tap gives 20% more mana.
-- The build list follows the sim's new numbers: Shadow Demo is now second.
 
 ### 2026-12-10
 - Mana from Spirit follows the Warlock SIM's new formula, measured on Forever characters: Spirit / 2 every 2 seconds

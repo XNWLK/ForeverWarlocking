@@ -217,9 +217,13 @@ export function createHud(WL, handlers) {
     // Listed in the order of their DPS in the DPS sim (data/build-order.js); a build the list does not know comes last.
     const ranking = (window.FW_BUILD_ORDER && window.FW_BUILD_ORDER.order) || [], rank = {};
     ranking.forEach(function (r, i) { rank[r.key] = { place: i, dps: r.dps, race: r.race }; });
-    // Those numbers are the sim's default results, in Realistic Pre-BiS gear: said so when Max Pre-BiS is worn.
-    const maxGear = !!character && character.gearMode === 'maxBis';
-    byId('buildGearNote').hidden = !maxGear;
+    // Those numbers are the sim's default results, in Phase 1 BiS gear (since its v252): said so when Realistic or Max
+    // Pre-BiS is worn.
+    const gearMode = character ? character.gearMode : '', otherGear = gearMode === 'preBis' || gearMode === 'maxBis';
+    const note = byId('buildGearNote');
+    note.hidden = !otherGear;
+    if (otherGear) note.textContent = 'The DPS listed are the Warlock SIM\'s in Phase 1 BiS gear. You wear ' + (gearMode === 'maxBis' ? 'Max' : 'Realistic') +
+      ' Pre-BiS: the Sim average in the meter is worked out in that gear.';
     function place(b) { return b.custom ? -1 : rank[b.key] ? rank[b.key].place : 999; }      // an imported build comes first
     const listed = (character ? character.builds : WL.BUILDS).slice().sort(function (a, b) { return place(a) - place(b); });
     listed.forEach(function (b) {
@@ -231,7 +235,7 @@ export function createHud(WL, handlers) {
       const dps = document.createElement('small'), r = b.custom ? null : rank[b.key];
       dps.textContent = b.custom ? 'imported' : r ? Math.round(r.dps) + ' DPS' : '';
       const notes = b.notes ? [].concat(b.notes).join(' ').replace(/\s*\[A\d+\]/g, '') : '';
-      if (r || notes) button.title = (r ? 'In the Warlock SIM: ' + r.dps + ' DPS as ' + WL.RACES[r.race].name + ' (its best race), on a boss with raid buffs' + (maxGear ? ', in Realistic Pre-BiS gear.' : '.') : '') +
+      if (r || notes) button.title = (r ? 'In the Warlock SIM: ' + r.dps + ' DPS as ' + WL.RACES[r.race].name + ' (its best race), on a boss with raid buffs' + (otherGear ? ', in Phase 1 BiS gear.' : '.') : '') +
         (notes ? (r ? '\n\n' : '') + 'Its notes on this build: ' + notes : '');
       button.appendChild(dps);
       if (character && b.key === character.build.key) button.className = 'on';
