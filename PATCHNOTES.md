@@ -11,6 +11,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   picked a gear before, your choice stays.
 - Prism of Duality (in the Phase 1 BiS lists) now procs as in the sim: Nature or Arcane damage on your spells and curses.
 - The build list shows the sim's Phase 1 BiS numbers; Shadow Demo is first.
+- Newer Phase 1 BiS lists from the sim (new pieces for Fire Demo and both Incinerate builds), and the boss's level
+  resistance is now off by default, as in the sim.
 - New weapons in the gear you fight in, as in the Warlock SIM: every build wields Sageblade (+30 Spell Power enchant),
   with Book of the Dead in the off hand for Shadow Demo and Wrack DS and Therazane's Touch for the other three.
 - Book of the Dead is used by itself with your other cooldowns: a skeleton fights the target for 60 seconds. Its hits
