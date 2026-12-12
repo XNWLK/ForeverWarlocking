@@ -10,6 +10,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 - Items that summon a creature (Book of the Dead's skeleton, Zarla's Snack Pouch's whelp) no longer summon it by
   default, as in the sim; a sim settings code can turn them back on. Shadow Demo's gear now carries Therazane's Touch, and
   Realistic Wrack DS the Tome of Shadow Force.
+- Fire Demo no longer waits 60 seconds before using its on-use trinkets: they follow the sim's Use setting (timed
+  with Bane of Doom), so they are used in short fights too, as in the sim.
 
 ### 2026-12-11
 - New gear choice **Phase 1 BiS**, now the default as in the Warlock SIM: every build in its Phase 1 best-in-slot
