@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "311eba1",
-    "subject":  "v256: Shriekstep Slippers drop from Kathris (Xn, in game)",
+    "commit":  "8b639f6",
+    "subject":  "v257: item pets left out of the DPS by default, lists without them, Drain Life patch, best-race default, ranking row fix",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-12 01:58",
+    "synced":  "2026-12-12 04:21",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

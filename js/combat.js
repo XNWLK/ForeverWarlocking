@@ -1157,7 +1157,7 @@ export function createCombat(opts) {
   // Sim v251 (its round 333): the Realistic lists of Shadow Demo and Wrack DS hold Book of the Dead in the off hand ('melee':
   // a Summoned Skeleton swinging for 60 s; WL.equippedTrinkets lists the off hand's use after the trinkets, slot 'offHand').
   const TR_KINDS = { crit: 1, hit: 1, dmgOver: 1, melee: 1 };
-  const TRK = (WL.equippedTrinkets ? WL.equippedTrinkets(cfg) : []).filter(function (x) { return x.fx.use && TR_KINDS[x.fx.use.kind] && WL.fxOn(cfg, x.fx.use); });   // sim v207: an onlyVs effect is never used where it does nothing
+  const TRK = (WL.equippedTrinkets ? WL.equippedTrinkets(cfg) : []).filter(function (x) { return x.fx.use && TR_KINDS[x.fx.use.kind] && WL.fxOn(cfg, x.fx.use) && !(WL.itemSummonOff && WL.itemSummonOff(cfg, x.fx.use)); });   // sim v207: an onlyVs effect is never used where it does nothing; sim v257: a use that summons a creature (Book of the Dead, Zarla's) only with cfg.itemSummons on
   const TRU = (cfg.options && cfg.options.trinketUse) || {}, trUntil = {};
   // The engine's trUse, once ready and allowed: its cooldown, its buff (Golden Banana's durZones kept for the form), and
   // for 'dmgOver' its shots, the first `first` s (default `every`) after the use, then one every `every` s (trShot

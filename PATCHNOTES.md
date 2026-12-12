@@ -5,6 +5,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-12
+- Drain Life ranks 1-5 hit harder (the official patch), as in the sim.
+- Items that summon a creature (Book of the Dead's skeleton, Zarla's Snack Pouch's whelp) no longer summon it by
+  default, as in the sim; a sim settings code can turn them back on. Shadow Demo's gear now carries Therazane's Touch, and
+  Realistic Wrack DS the Tome of Shadow Force.
+
 ### 2026-12-11
 - New gear choice **Phase 1 BiS**, now the default as in the Warlock SIM: every build in its Phase 1 best-in-slot
   list, raid loot included. Realistic and Max Pre-BiS are still there. Bests and history are kept apart per gear. If you

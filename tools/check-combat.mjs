@@ -27,6 +27,7 @@ const require = createRequire(import.meta.url);
 const WL = require('./load-sim.js').load();
 
 const DURATION = 120;
+function bookGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: { mainHand: { id: 22383 }, offHand: { id: 13353 } }, enchants: {}, manual: {} }; }
 const SCENES = [
   { name: '1 target', targets: 1, seeds: [1, 2, 3] },
   { name: '2 targets', targets: 2, seeds: [4] },
@@ -77,7 +78,12 @@ const SCENES = [
   { name: 'Curse of Exhaustion instead of the Elements', targets: 2, seeds: [31], talents: { amplifyCurse: 1, curseOfExhaustion: 1 },
     add: ['curseOfExhaustion'], drop: ['curseOfElements'] },
   { name: 'Curse of Exhaustion, then the Elements over it', targets: 1, seeds: [32], talents: { amplifyCurse: 1, curseOfExhaustion: 1 },
-    add: ['curseOfExhaustion'], addFront: true }
+    add: ['curseOfExhaustion'], addFront: true },
+  // Sim v257: a use that summons a creature (Book of the Dead's skeleton, Zarla's whelp) only counts with cfg.itemSummons on
+  // (off by default). No ready list wears one any more, so these two scenes put Book of the Dead behind a one-hand sword
+  // (own gear, not a list): with item pets on it swings, with them off it must not.
+  { name: 'Book of the Dead, item pets on', targets: 1, seeds: [34], bases: ['plain'], setup: cfg => { bookGear(cfg); cfg.itemSummons = true; } },
+  { name: 'Book of the Dead, item pets off', targets: 1, seeds: [35], bases: ['plain'], setup: cfg => { bookGear(cfg); cfg.itemSummons = false; } },
 ];
 const ctx = { moving: false, petDistance: 0 };
 let fights = 0, failures = 0;
