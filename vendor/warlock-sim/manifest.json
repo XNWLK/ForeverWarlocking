@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "2ebc25e",
-    "subject":  "v258: Fire Demo uses on-use trinkets by their Use setting (works in short fights), histogram label, full tree names",
+    "commit":  "a1ad010",
+    "subject":  "v259: Fel Cape is in the game (Phase 1 in the gear builder); no DPS changes",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-12 05:29",
+    "synced":  "2026-12-12 16:25",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
