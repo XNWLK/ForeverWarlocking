@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "0f3ee42",
-    "subject":  "v260: one Crit elixir slot (Owl, Sages, Mongoose), Mongoose by default; no DPS changes",
+    "commit":  "881315a",
+    "subject":  "v261: Max consumables only in-game items (Wizard Oil, no Spirit of Zanza)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-12 19:58",
+    "synced":  "2026-12-12 20:11",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
