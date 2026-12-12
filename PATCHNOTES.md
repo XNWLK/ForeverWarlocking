@@ -6,6 +6,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-12-12
+- The default crit elixir is now the Elixir of the Mongoose instead of the Elixir of the Owl and Elixir of Sages, as in the
+  sim. Your numbers do not change: Arcane Intellect and Divine Spirit already replaced their Intellect and Spirit.
 - Drain Life ranks 1-5 hit harder (the official patch), as in the sim.
 - Items that summon a creature (Book of the Dead's skeleton, Zarla's Snack Pouch's whelp) no longer summon it by
   default, as in the sim; a sim settings code can turn them back on. Shadow Demo's gear now carries Therazane's Touch, and

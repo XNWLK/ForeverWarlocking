@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "a1ad010",
-    "subject":  "v259: Fel Cape is in the game (Phase 1 in the gear builder); no DPS changes",
+    "commit":  "0f3ee42",
+    "subject":  "v260: one Crit elixir slot (Owl, Sages, Mongoose), Mongoose by default; no DPS changes",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-12 16:25",
+    "synced":  "2026-12-12 19:58",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
