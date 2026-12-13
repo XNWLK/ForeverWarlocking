@@ -5,6 +5,9 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-13
+- Health Funnel heals your demon 25% more (December hotfixes), as in the sim: about 239 a second before Improved Health Funnel.
+
 ### 2026-12-12
 - The default crit elixir is now the Elixir of the Mongoose instead of the Elixir of the Owl and Elixir of Sages, as in the
   sim. Your numbers do not change: Arcane Intellect and Divine Spirit already replaced their Intellect and Spirit.
