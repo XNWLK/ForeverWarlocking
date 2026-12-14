@@ -5,6 +5,10 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-14
+- The Buffs window lists Headmaster's Charge from a party member (off unless a sim settings code turns it on). With it on,
+  your own Headmaster's Charge Use adds nothing, as in the sim: the two do not stack.
+
 ### 2026-12-13
 - Health Funnel heals your demon 25% more (December hotfixes), as in the sim: about 239 a second before Improved Health Funnel.
 
