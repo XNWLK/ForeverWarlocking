@@ -607,6 +607,7 @@ export function createCombat(opts) {
     if (R.hit() * 100 >= hitNow()) { r.misses++; emit({ type: 'miss', key: key, target: ti }); return false; }   // + a hit trinket (the engine's missRoll)
     if (binResisted(key, ti)) { r.misses++; r.resisted = (r.resisted || 0) + 1; emit({ type: 'miss', key: key, target: ti, resisted: true }); return false; }   // sim v205
     r.landed++;
+    if (IFX.length) itemOnLand(ti, landCT);                    // sim v264: Soulrip Staff (the engine's land / landExtra)
     if (key === 'baneOfAgony') { S.ampUp = false; if (AMP_BTN) delete S.buffs.amplifyCurse; }   // Amplify Curse spent on a Bane that landed
     if (s.kind === 'utility') {
       if (key === 'curseOfElements') { if (debuff(ti, 'coex')) curseOff(ti, 'curseOfExhaustion', key); t.deb.coe = S.t + s.duration; emit({ type: 'apply', key: key, target: ti }); if (PRC_CURSE) trOnCurse(key, ti); }
@@ -1061,6 +1062,10 @@ export function createCombat(opts) {
       landCT = 0;                                          // sim v252: a channel prices its procs as an instant
       // Sim v209 (its round 244): Hellfire's cast targets you and rolls no procs (castOnSelf: no Touch of the Grave, no
       // Judgement of Wisdom); Rain of Fire's cast rolls them, except Touch of the Grave (castNoTog, in touchOfTheGrave).
+      if (!s.castOnSelf && IFX.length) {                   // sim v264: on the cast, not its ticks (Rain of Fire's on WL.AREA_CAST_S)
+        itemOnLand(ti, 0, false, s.aoe);
+        if (s.aoe) for (let a = 1; a <= N; a++) if (a !== ti && alive(a)) itemOnLand(a, 0, true, true);
+      }
       if (!s.castOnSelf) touchOfTheGrave(ti, key);
       if (!S.over) {
         if ((ti === 1 || s.aoe) && !s.castOnSelf) jowProc();
@@ -1311,6 +1316,36 @@ export function createCombat(opts) {
   function trOnCurse(key, ti) {                                      // a landed curse / Bane of Havoc's cast: onCurse procs
     PRC.forEach(function (x) { if (x.p.onCurse && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });
   }
+  // Sim v264 (Soulrip Staff in every Phase 1 BiS list): the engine's itemOnLand - other gear with a proc (WL.ITEM_FX, kind
+  // 'ppmCast'). It rolls on each landed spell cast at an enemy (curses, DoT / channel casts too, once per target; never
+  // ticks) at procsPerMin x max(minCast, the landing cast's cast time) / 60 on R.proc, icd; then hit (hitNow), a binary
+  // resist roll when it has one, the amount on R.proc x boss type, Curse of the Elements, crit. A channel's cast prices as
+  // an instant; an area channel's cast on WL.AREA_CAST_S, on each other enemy only for areaCastPerTarget. One row per item.
+  const IFX = (WL.equippedItemFx ? WL.equippedItemFx(cfg) : []).filter(function (x) { return x.fx.proc; })
+    .map(function (x) { return { id: x.id, fx: x.fx, p: x.fx.proc, icdUntil: -1 }; });
+  function itemOnLand(ti, castT, areaCast, aoe) {
+    IFX.forEach(function (x) {
+      const p = x.p;
+      if (p.kind !== 'ppmCast' || S.t < x.icdUntil - EPS || (areaCast && !p.areaCastPerTarget)) return;
+      if (R.proc() >= p.procsPerMin * (aoe ? WL.AREA_CAST_S : Math.max(p.minCast, castT || 0)) / 60) return;
+      x.icdUntil = S.t + p.icd;
+      const g = p.mana ? Math.min(p.mana, stats.maxMana - S.mana) : 0; S.mana += g;
+      const key = 'trinket:' + x.id, r = row(key), school = p.school || 'shadow', look = { school: school, name: x.fx.name, trinket: true };
+      r.casts++;
+      if (R.hit() * 100 >= hitNow()) { r.misses++; emit(Object.assign({ type: 'miss', key: key, target: ti }, look)); return; }
+      if (p.binary) {
+        const bp = resProf(school, ti, false, p.binary);
+        if (bp.landP < 1 && R.vuln() >= bp.landP) { r.misses++; r.resisted = (r.resisted || 0) + 1; emit(Object.assign({ type: 'miss', key: key, target: ti, resisted: true }, look)); return; }
+      }
+      r.landed++;
+      let amt = (p.min + (p.max - p.min) * R.proc()) * WL.fxMult(cfg, p);
+      if (debuff(ti, 'coe') && COE_SCHOOLS[school]) amt *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
+      const crit = R.crit() * 100 < stats.critPct;
+      if (crit) amt *= cb.critMultiplier;
+      if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only (after the dice)
+      deal(key, amt, crit, false, ti, look);
+    });
+  }
   // The engine's trSwing (sim v251: Book of the Dead's Summoned Skeleton): its own one-roll table on R.proc (miss, dodge,
   // glancing at glanceDmgPct, hit; never a crit), then the amount on R.proc; Physical, the boss's armor; no spell power, no
   // demon buffs, no Brand charge. It hits the engine's boss like trHit. Booked on the item's row.
@@ -1401,7 +1436,11 @@ export function createCombat(opts) {
     const d = T[1].dots.baneOfDoom;
     if (!d || d.expires <= S.t + EPS) return false;
     const toBoom = d.expires - S.t;
-    return !(toBoom > remainingNow()) && toBoom <= gcd() + EPS;
+    // The engine decides this before it uses the race's cooldown in the same popActives; a Berserking pressed at this very
+    // moment (a replay, a bot) must not shorten the GCD it is judged on (sim v264 check: Incinerate Pandemic, Troll, precast).
+    const bz = racialOf('cooldown'), fresh = bz && bz.hastePct && S.buffs.berserking != null && Math.abs(S.buffs.berserking - bz.duration - S.t) < EPS;
+    const g = fresh ? Math.max(cb.minGcd, cb.gcd / (1 + stats.hastePct / 100)) : gcd();
+    return !(toBoom > remainingNow()) && toBoom <= g + EPS;
   }
   function popForBoom(key) { if (boomDue()) popActives(key, false); }
   function popActives(key, fill) {                                   // right before a damaging cast (fill: the press's popFill, if known)
@@ -1482,6 +1521,7 @@ export function createCombat(opts) {
     if (!check) { noteClip(ti, 'baneOfAgony', 'baneOfHavoc'); noteClip(ti, 'baneOfDoom', 'baneOfHavoc'); delete T[ti].dots.baneOfAgony; delete T[ti].dots.baneOfDoom; }
     engage(ti);                                                       // the fight begins with it, as with any instant
     S.havoc = { target: ti, expires: S.t + SPELLS.baneOfHavoc.duration };
+    if (IFX.length) itemOnLand(ti, 0);                                // sim v264: a curse on its target
     if (PRC_CURSE) { landCT = 0; trOnCurse('baneOfHavoc', ti); }   // sim v252: a harmful cast (an instant: the chance on minCast)
     row('baneOfHavoc').casts++;
     S.presses.push({ t: S.t, k: 'baneOfHavoc', target: ti });

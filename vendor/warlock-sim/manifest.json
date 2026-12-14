@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "fff2c4f",
-    "subject":  "v263: gear-swap compare counts item effects; Headmaster\u0027s Charge (party member) buff",
+    "commit":  "ad4abe8",
+    "subject":  "v264: raid item buff (Onyxia, Barrow Deeps, Hyjal) and new Phase 1 BiS gear",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-14 10:07",
+    "synced":  "2026-12-15 00:31",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

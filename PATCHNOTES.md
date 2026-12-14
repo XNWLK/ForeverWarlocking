@@ -5,6 +5,11 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-15
+- Phase 1 BiS gear follows the sim's new lists after the raid item buff: every build wields Soulrip Staff, and its
+  Shadow damage proc now goes off in your fights, as in the sim. Shadow Demo, Fire Demo, Incinerate and Wrack DS also
+  got new pieces (robes, cloaks, gloves, legs, rings, a circlet).
+
 ### 2026-12-14
 - The Buffs window lists Headmaster's Charge from a party member (off unless a sim settings code turns it on). With it on,
   your own Headmaster's Charge Use adds nothing, as in the sim: the two do not stack.
