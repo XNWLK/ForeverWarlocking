@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "ad4abe8",
-    "subject":  "v264: raid item buff (Onyxia, Barrow Deeps, Hyjal) and new Phase 1 BiS gear",
+    "commit":  "9c539e7",
+    "subject":  "v265: Hyjal flasks +30 Stamina and +2% (as their tooltips say)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-15 00:31",
+    "synced":  "2026-12-15 00:49",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
