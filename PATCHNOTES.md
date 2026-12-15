@@ -9,6 +9,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 - Phase 1 BiS gear follows the sim's new lists after the raid item buff: every build wields Soulrip Staff, and its
   Shadow damage proc now goes off in your fights, as in the sim. Shadow Demo, Fire Demo, Incinerate and Wrack DS also
   got new pieces (robes, cloaks, gloves, legs, rings, a circlet).
+- Incinerate Pandemic, Incinerate DS and Wrack DS now wear Warden's Signet of Brilliance in their Phase 1 BiS gear, as in
+  the sim.
 
 ### 2026-12-14
 - The Buffs window lists Headmaster's Charge from a party member (off unless a sim settings code turns it on). With it on,
