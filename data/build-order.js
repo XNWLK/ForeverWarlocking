@@ -2,7 +2,7 @@
 // (default settings, best race of each build).
 window.FW_BUILD_ORDER = {
   "generated": "2026-12-15",
-  "simCommit": "59a4ab1",
+  "simCommit": "637149d",
   "order": [
     {
       "key": "demo_pact_succ_sb",

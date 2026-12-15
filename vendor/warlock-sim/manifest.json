@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "59a4ab1",
-    "subject":  "v266: Warden\u0027s Signet of Brilliance in the Phase 1 BiS gear (Incinerate, Wrack DS)",
+    "commit":  "637149d",
+    "subject":  "v267: Arcanite Dragonling (Flame Buffet 5.9-20 s, 5% crits; on the BiS Trinkets tabs); +9 Int off-hand Phase 1",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-15 01:30",
+    "synced":  "2026-12-15 18:14",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
