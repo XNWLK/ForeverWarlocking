@@ -270,7 +270,19 @@ export function createCombat(opts) {
   function dotLeft(key, ti) { const d = T[ti || S.target].dots[key]; return d && d.expires > S.t + EPS ? d.expires - S.t : 0; }
   function alive(ti) { return !!T[ti] && !T[ti].dead; }
   function havocOn() { return S.havoc && S.havoc.expires > S.t + EPS ? S.havoc.target : 0; }
-  function hasteFactor() { return (1 + stats.hastePct / 100) * (buff('berserking') ? 1 + racialOf('cooldown').hastePct / 100 : 1); }
+  // Sim v268 (its round 359): x stats.speedMult, the world buff's 15% (1 without it), a factor of its own like Berserking's.
+  function hasteFactor() { return (1 + stats.hastePct / 100) * (stats.speedMult || 1) * (buff('berserking') ? 1 + racialOf('cooldown').hastePct / 100 : 1); }
+  // Sim v268 (round 359): your demon casts and swings at your Berserking / world-buff speed (not your gear haste), timed
+  // by the factor when the cast or the next swing is scheduled.
+  function petSpeed() { return (stats.speedMult || 1) * (buff('berserking') ? 1 + racialOf('cooldown').hastePct / 100 : 1); }
+  // Sim v268 (round 358): a binary spell hits 1/6% more per point of Spell Pierce beyond the target's resistance (its R
+  // below 0), up to combat.maxHitPct. Other spells, item procs and demons: none.
+  function binHit(k, ti, h) {
+    if (!(stats.pierce > 0)) return h;
+    const rl = WL.RESIST_RULES[k]; if (!rl || !rl.binary || !SPELLS[k]) return h;
+    const ex = WL.binaryPierceHit(resProf(SPELLS[k].school, ti, false, k).R);
+    return ex > 0 ? Math.min(cb.maxHitPct, h + ex) : h;
+  }
   function castTime(key) {
     let c = table[key].cast;
     if (key === 'soulFire' && buff('decimation')) c *= 1 - tv('decimation', 'sfCastRedPct') / 100;
@@ -359,7 +371,7 @@ export function createCombat(opts) {
   function gap(a, b) { const c = lastCtx; return a === b ? 0 : c && c.gaps && c.gaps[a] && c.gaps[a][b] != null ? c.gaps[a][b] : 0; }
 
   function push(ev) {            // events in time order; at the same time ticks (0) come before a cast ending (1)
-    ev.seq = order++;
+    ev.seq = order++; ev.made = S ? S.t : 0;   // made: when it was planned (the engine's idle steps, below)
     let i = events.length;
     while (i > 0) {
       const p = events[i - 1], d = p.t - ev.t;
@@ -586,7 +598,7 @@ export function createCombat(opts) {
       if (!alive(ti) || immuneTo(ti, s.school)) continue;     // a boss immune to fire takes nothing from Rain of Fire or Hellfire
       if (!check && (s.range ? gap(aimed, ti) : distanceTo(ti)) > e.radius + EPS) continue;
       const r = row(rowKey(ti, key));
-      if (R.hit() * 100 >= hitNow()) { r.misses++; emit({ type: 'miss', key: key, target: ti, tick: true }); continue; }
+      if (R.hit() * 100 >= binHit(key, ti, hitNow())) { r.misses++; emit({ type: 'miss', key: key, target: ti, tick: true }); continue; }
       let amount = (s.tickBase + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(key, true, ti);
       amount *= vulnMult(s.school, ti, false, key);   // area ticks roll as hits (Rain of Fire: no Pierce bonus, a tenth of the share)
       const crit = R.crit() * 100 < e.critPct + rvc + trCrit(key, ti);
@@ -604,7 +616,7 @@ export function createCombat(opts) {
     let s = SPELLS[key], e = table[key];
     if (nf && e.nf !== undefined) { e = e.nf; s = e.spell; }
     const r = row(rowKey(ti, key)), t = T[ti];
-    if (R.hit() * 100 >= hitNow()) { r.misses++; emit({ type: 'miss', key: key, target: ti }); return false; }   // + a hit trinket (the engine's missRoll)
+    if (R.hit() * 100 >= binHit(key, ti, hitNow())) { r.misses++; emit({ type: 'miss', key: key, target: ti }); return false; }   // + a hit trinket (the engine's missRoll), + Spell Pierce hit (sim v268)
     if (binResisted(key, ti)) { r.misses++; r.resisted = (r.resisted || 0) + 1; emit({ type: 'miss', key: key, target: ti, resisted: true }); return false; }   // sim v205
     r.landed++;
     if (IFX.length) itemOnLand(ti, landCT);                    // sim v264: Soulrip Staff (the engine's land / landExtra)
@@ -922,10 +934,11 @@ export function createCombat(opts) {
     P.mana -= sp.cost;
     if (sp.cd) P.lashReady = S.t + sp.cd;
     if (sp.cast) {
-      P.casting = { start: S.t, end: S.t + sp.cast };
-      emit({ type: 'petCast', key: 'pet:' + sp.key, castTime: sp.cast });
-      petEvent(S.t + sp.cast, 1, 'petLand');
-      petEvent(S.t + sp.cast, 2, 'petAct');
+      const pct = sp.cast / petSpeed();                // sim v268: ÷ your Berserking / world-buff speed
+      P.casting = { start: S.t, end: S.t + pct };
+      emit({ type: 'petCast', key: 'pet:' + sp.key, castTime: pct });
+      petEvent(S.t + pct, 1, 'petLand');
+      petEvent(S.t + pct, 2, 'petAct');
     } else {
       const gen = P.gen;
       petSpellHit(sp);
@@ -937,9 +950,10 @@ export function createCombat(opts) {
   function petSwing() {
     if (S.t >= endAt() - EPS) return;
     const m = P.c.melee, ti = P.target, gen = P.gen;
-    P.swingReady = S.t + m.swing;
+    const sw = m.swing / petSpeed();                 // sim v268: ÷ your Berserking / world-buff speed
+    P.swingReady = S.t + sw;
     petMeleeAttack('pet:melee', R.pet() * 100, ti);
-    if (!S.over && P.gen === gen) petEvent(S.t + m.swing, 0, 'petSwing');
+    if (!S.over && P.gen === gen) petEvent(S.t + sw, 0, 'petSwing');
   }
   function petMeleeAttack(key, roll, ti) {   // one roll decides miss, dodge, glancing, crit or hit; true if it landed
     const m = P.c.melee, r = row(rowKey(ti, key)), tb = cb.petMelee;
@@ -1051,7 +1065,7 @@ export function createCombat(opts) {
     if (s.kind === 'channel') {
       const spent = commit(key), r = row(rowKey(ti, key));
       if (e.cd) S.cds[key] = S.t + e.cd;
-      const chMiss = !s.aoe && R.hit() * 100 >= hitNow(), chRes = !s.aoe && !chMiss && binResisted(key, ti);   // Drain Soul is binary (sim v205)
+      const chMiss = !s.aoe && R.hit() * 100 >= binHit(key, ti, hitNow()), chRes = !s.aoe && !chMiss && binResisted(key, ti);   // Drain Soul is binary (sim v205)
       if (chMiss || chRes) {                               // area channels always start; their ticks roll per target
         r.misses++; if (chRes) r.resisted = (r.resisted || 0) + 1; emit(Object.assign({ type: 'miss', key: key, target: ti }, chRes ? { resisted: true } : {}));
         syncWrack();                                       // a Wrack cast again that missed: the old one is gone too
@@ -1439,7 +1453,7 @@ export function createCombat(opts) {
     // The engine decides this before it uses the race's cooldown in the same popActives; a Berserking pressed at this very
     // moment (a replay, a bot) must not shorten the GCD it is judged on (sim v264 check: Incinerate Pandemic, Troll, precast).
     const bz = racialOf('cooldown'), fresh = bz && bz.hastePct && S.buffs.berserking != null && Math.abs(S.buffs.berserking - bz.duration - S.t) < EPS;
-    const g = fresh ? Math.max(cb.minGcd, cb.gcd / (1 + stats.hastePct / 100)) : gcd();
+    const g = fresh ? Math.max(cb.minGcd, cb.gcd / ((1 + stats.hastePct / 100) * (stats.speedMult || 1))) : gcd();
     return !(toBoom > remainingNow()) && toBoom <= g + EPS;
   }
   function popForBoom(key) { if (boomDue()) popActives(key, false); }
@@ -1888,7 +1902,10 @@ export function createCombat(opts) {
       const first = events[0];
       const queueAt = queued ? readyAt() : Infinity, idleAt = idleWalkAt(now);
       const limit = Math.min(now, queueAt, idleAt);
-      const due = !!first && (first.t < limit - EPS || (first.t <= limit + EPS && (first.o < 2 || first.seq < S.decideSeq)));
+      // Sim v268 sync: while you are free and the engine finds nothing to do, it decides again 0.1 s later, and that new decide
+      // is planned then - so an action (o 2: your demon's next cast) planned before that step comes first at that moment.
+      const idleStep = !S.cast && !S.channel && limit >= freeAt() + 0.1 - EPS;
+      const due = !!first && (first.t < limit - EPS || (first.t <= limit + EPS && (first.o < 2 || first.seq < S.decideSeq || (idleStep && first.made < limit - 0.1 - EPS))));
       const hold = due && heldX(first, limit);
       if (hold) holdAt = first.t;
       if (due && !hold) {
@@ -2051,7 +2068,7 @@ export function createCombat(opts) {
       return pr.landP * pr.flat * pr.dist.reduce(function (a, d) { return a + d.p * (1 + d.pct / 100); }, 0);
     }
     function expCrit(critPct, critMult) { return 1 + Math.max(0, Math.min(100, critPct)) / 100 * (critMult - 1); }
-    function hitChance() { return Math.min(100, stats.hitPct) / 100; }
+    function hitChance(k, ti) { const h = Math.min(100, stats.hitPct); return (k ? binHit(k, gt(ti), h) : h) / 100; }   // k, ti: sim v268, a binary spell's Spell Pierce hit
     function occupies(k) { return SPELLS[k].kind === 'channel' ? SPELLS[k].duration : Math.max(castTime(k), gcd()); }
     // nf (sim v238): true / false = the Shadow Bolt at the build's Nightfall rank / its own rank; not given = the one a cast
     // now would be (the Nightfall rank while Shadow Trance is up).
@@ -2062,7 +2079,7 @@ export function createCombat(opts) {
       if (s.aoe) {
         let sum = 0;
         for (let tj = 1; tj <= standing.length; tj++) sum += e.ticks * (s.tickBase + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(k, true, gt(tj)) * expVuln(s.school, tj, false, k);
-        return hitChance() * sum * expCrit(e.critPct, e.critMult);
+        return hitChance(k, 0) * sum * expCrit(e.critPct, e.critMult);
       }
       if (s.kind === 'channel') {
         amt = 0;
@@ -2072,7 +2089,7 @@ export function createCombat(opts) {
         if (k === 'incinerate' && !noImmolate && dotLeft('immolate', boss) > 0) amt *= 1 + s.immolateBonusPct / 100;
         if ((isSB(k) || k === 'searingPain') && tv('decimation')) amt *= addOp0(k, tv('decimation', 'dmgPct'));   // at any health (sim v230)
       }
-      return hitChance() * amt * expVuln(s.school, ti, s.kind === 'channel', k) * expCrit(e.critPct, e.critMult);
+      return hitChance(k, ti) * amt * expVuln(s.school, ti, s.kind === 'channel', k) * expCrit(e.critPct, e.critMult);
     }
     const NOT_ALT = { bane: 1, baneOfAgony: 1, corruption: 1, siphonLife: 1, immolate: 1, multiDot: 1, curseOfElements: 1, curseOfExhaustion: 1, healthFunnel: 1, lifeTapPet: 1, lifeTapBelow: 1, lifeTapNeed: 1,
                       swapToImp: 1, swapToSuccubus: 1, shadowBoltSpread: 1, isbUpkeep: 1, deathCoilFinisher: 1 };
@@ -2114,7 +2131,7 @@ export function createCombat(opts) {
           times.push(nt); tc = nt;
         }
       } else for (let i0 = 1; i0 <= e.ticks; i0++) times.push(tL + i0 * s.tickEvery);
-      const hit = hitChance();
+      const hit = hitChance(key, ti);                   // + a binary DoT's Spell Pierce hit (sim v268)
       let tConf = Infinity, keep = 1;
       const cfx = list.indexOf('conflagrateExpire') >= 0 && list.indexOf('conflagrate') < 0;
       if (key === 'immolate' && ti <= 1 && (list.indexOf('conflagrate') >= 0 || list.indexOf('conflagrateSnF') >= 0 || cfx) && table.conflagrate) {

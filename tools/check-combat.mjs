@@ -84,6 +84,10 @@ const SCENES = [
   // (own gear, not a list): with item pets on it swings, with them off it must not.
   { name: 'Book of the Dead, item pets on', targets: 1, seeds: [34], bases: ['plain'], setup: cfg => { bookGear(cfg); cfg.itemSummons = true; } },
   { name: 'Book of the Dead, item pets off', targets: 1, seeds: [35], bases: ['plain'], setup: cfg => { bookGear(cfg); cfg.itemSummons = false; } },
+  // Sim v268: the world buff (off by default) - 15% cast speed as a factor of its own, also your demon's casts and swings
+  // (with a Troll's Berserking on top), +300 health, 10 MP5.
+  { name: 'world buff (15% speed)', targets: 1, seeds: [36], bases: ['plain', 'p1'],
+    setup: cfg => { const c = cfg.consumables || (cfg.consumables = {}); c.worldBuff = Object.assign({}, c.worldBuff || WL.CONSUMABLES.worldBuff, { on: true }); } },
 ];
 const ctx = { moving: false, petDistance: 0 };
 let fights = 0, failures = 0;

@@ -11,6 +11,10 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   got new pieces (robes, cloaks, gloves, legs, rings, a circlet).
 - Incinerate Pandemic, Incinerate DS and Wrack DS now wear Warden's Signet of Brilliance in their Phase 1 BiS gear, as in
   the sim.
+- Spell Pierce now also makes Immolate, Incinerate, Shadowburn, Death Coil, Bane of Agony and Drain Soul hit more often:
+  1/6% hit for each point beyond the target's resistance, as in the sim.
+- Your demon casts and attacks faster while your Berserking is up (10%), as in the sim.
+- Phase 1 BiS gear follows the sim's lists again: every build got new pieces, some from the Barrow Deeps.
 
 ### 2026-12-14
 - The Buffs window lists Headmaster's Charge from a party member (off unless a sim settings code turns it on). With it on,

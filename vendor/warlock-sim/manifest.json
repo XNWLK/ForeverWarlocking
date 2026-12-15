@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "637149d",
-    "subject":  "v267: Arcanite Dragonling (Flame Buffet 5.9-20 s, 5% crits; on the BiS Trinkets tabs); +9 Int off-hand Phase 1",
+    "commit":  "099add9",
+    "subject":  "v268: Spell Pierce hit for binary spells; demons follow your Berserking / world-buff speed; world buff option; new Barrow Deeps items; Phase 1 BiS lists follow the BiS rerun",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-15 18:14",
+    "synced":  "2026-12-15 23:12",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
