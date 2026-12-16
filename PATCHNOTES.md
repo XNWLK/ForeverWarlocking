@@ -8,6 +8,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ### 2026-12-16
 - Phase 1 BiS gear follows the sim's newest lists: Signet of Darkhallow in every build, Deepburn Mantle for Shadow Demo,
   Fire Demo and Wrack DS, and more new Barrow Deeps pieces.
+- Prism of Duality no longer goes off from curses or Bane of Doom, as in the sim (combat logs showed it never does).
+  Shadow Demo's Phase 1 BiS gear now wears Royal Seal of Eldre'Thalas in its place.
 
 ### 2026-12-15
 - Phase 1 BiS gear follows the sim's new lists after the raid item buff: every build wields Soulrip Staff, and its

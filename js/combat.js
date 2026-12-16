@@ -1319,13 +1319,14 @@ export function createCombat(opts) {
     PRC.forEach(function (x) {
       const p = x.p;
       if (p.icd && S.t < x.icdUntil - EPS) return;
+      if (p.noRoll && p.noRoll[key]) return;                       // sim v270: never on these landings (Prism of Duality: Bane of Doom)
       if (R.proc() * 100 >= procPct(p, key)) return;
       if (p.icd) x.icdUntil = S.t + p.icd;
       trHit(x, p);
     });
   }
   function trOnLandX(ti, key) {                                      // a landing on an extra target: perTarget procs only
-    PRC.forEach(function (x) { if (x.p.perTarget && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });
+    PRC.forEach(function (x) { if (x.p.perTarget && !(x.p.noRoll && x.p.noRoll[key]) && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });   // noRoll: sim v270
   }
   function trOnCurse(key, ti) {                                      // a landed curse / Bane of Havoc's cast: onCurse procs
     PRC.forEach(function (x) { if (x.p.onCurse && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });

@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "a5fc8b5",
-    "subject":  "v269: Footpads of Final Judgment +30 spell power vs Humanoids (WL.ITEM_FX); patch notes",
+    "commit":  "40636fc",
+    "subject":  "v270: patch notes",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-16 02:10",
+    "synced":  "2026-12-16 21:18",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
