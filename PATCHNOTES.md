@@ -5,6 +5,10 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-16
+- Phase 1 BiS gear follows the sim's newest lists: Signet of Darkhallow in every build, Deepburn Mantle for Shadow Demo,
+  Fire Demo and Wrack DS, and more new Barrow Deeps pieces.
+
 ### 2026-12-15
 - Phase 1 BiS gear follows the sim's new lists after the raid item buff: every build wields Soulrip Staff, and its
   Shadow damage proc now goes off in your fights, as in the sim. Shadow Demo, Fire Demo, Incinerate and Wrack DS also
