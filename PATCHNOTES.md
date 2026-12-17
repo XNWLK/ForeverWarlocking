@@ -5,6 +5,10 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-17
+- Phase 1 BiS gear follows the sim's newest lists: Shadow Demo wears Prism of Duality again, and Fire Demo wears the
+  Demonheart Skullcap and Demonheart Boots.
+
 ### 2026-12-16
 - Phase 1 BiS gear follows the sim's newest lists: Signet of Darkhallow in every build, Deepburn Mantle for Shadow Demo,
   Fire Demo and Wrack DS, and more new Barrow Deeps pieces.

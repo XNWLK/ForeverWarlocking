@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "40636fc",
-    "subject":  "v270: patch notes",
+    "commit":  "1efa680",
+    "subject":  "v271: Fire Demo wears the Demonheart pair (dungeons), Crown + Slippers as its raid upgrade; patch notes",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-16 21:18",
+    "synced":  "2026-12-17 14:27",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
