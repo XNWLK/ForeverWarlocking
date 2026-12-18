@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "1efa680",
-    "subject":  "v271: Fire Demo wears the Demonheart pair (dungeons), Crown + Slippers as its raid upgrade; patch notes",
+    "commit":  "9b3fb0c",
+    "subject":  "v272: Wild God\u0027s Blessing, Left Tusk of Umbrinoth, Bark / Shard of the Scale (+33 vs Dragonkin each), Draconic Infused Emblem unique; patch notes",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-17 14:27",
+    "synced":  "2026-12-18 02:50",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
