@@ -135,7 +135,6 @@ export function createCombat(opts) {
   // Nothing may take you to 0: Life Tap needs more health than it costs, and Hellfire stops when its next tick would
   // kill you. Hits you are made to take (config.fight.hitEvery) only push casts back, as before.
   const HEAL = cfg.fight.healAmount > 0 && cfg.fight.healEvery > 0 ? { amt: cfg.fight.healAmount, every: cfg.fight.healEvery } : null;
-  const TAP_HP = SPELLS.lifeTap.healthCost || 0;
   // Sim v238 (its round 318): a leech heals what it deals x fight.leechFactor (1 by default), and health regenerates in
   // combat: a tick every combat.healthRegen.tickS (2.02 s) from the pull, HP5 of worn items and a Troll's share
   // (WL.healthRegenTick). Ticks between two moments add up when time reaches them (regenTo, from advance).
@@ -302,7 +301,10 @@ export function createCombat(opts) {
   function manaCap() { return stats.maxMana + (S.cast && !S.cast.precast ? S.cast.cost : 0); }
   function gainHealth(amount) { const before = S.health; S.health = Math.min(stats.maxHealth, S.health + amount); return S.health - before; }
   function loseHealth(amount) { S.health -= amount; if (S.health < S.minHealth) S.minHealth = S.health; }
-  function canTap() { return S.health > TAP_HP; }
+  // Sim v274 (round 368): Life Tap costs its rank's health plus your Spirit (the same Spirit its mana uses); Improved Life
+  // Tap raises only the mana.
+  function tapHp() { return (SPELLS.lifeTap.healthCost || 0) + stats.spi; }
+  function canTap() { return S.health > tapHp(); }
   // Molten Skin (less damage taken) and Soul Link (30% goes to your demon, only while one is out) reduce what your own
   // spells do to you; the two multiply. Life Tap is a cost and is not reduced.
   function selfTakenMult() { return (1 - tv('moltenSkin', 'dmgTakenPct') / 100) * (stats.petActive ? 1 - tv('soulLink', 'toPetPct') / 100 : 1); }
@@ -1045,7 +1047,7 @@ export function createCombat(opts) {
     if (key === 'lifeTap') {
       const gain = tapGain();
       const before = S.mana;
-      loseHealth(TAP_HP);
+      loseHealth(tapHp());
       S.mana = Math.min(stats.maxMana, S.mana + gain);
       row('lifeTap').casts++;
       res.track.lifeTaps++;
@@ -1569,7 +1571,7 @@ export function createCombat(opts) {
     if (!e) return 'unknown';
     if (key === 'baneOfHavoc') return !alive(ti) ? 'dead' : S.mana < e.cost - 1e-6 ? 'mana' : distanceTo(ti, ctx) > e.range + EPS ? 'range' : null;
     if (!ready(key)) return 'cooldown';
-    if (key === 'lifeTap' && TAP_HP && !canTap()) return 'health';
+    if (key === 'lifeTap' && !canTap()) return 'health';
     if (s.selfDamage && S.health <= selfTick(key)) return 'health';           // its first tick would kill you
     if (needsTarget(key) && !alive(ti)) return 'dead';
     if (needsTarget(key) && immuneTo(ti, s.school)) return shielded(ti) ? 'shielded' : 'immune';
@@ -2250,7 +2252,7 @@ export function createCombat(opts) {
     get pet() { return P; },
     get current() { return T[S.target]; },
     petMana: function () { return P ? Math.min(P.maxMana, P.mana + P.regen * (S.t - P.lastRegen)) : 0; },
-    petCommand: petCommand, setTarget: setTarget, spawn: spawn, pull: pull, tapGain: tapGain,
+    petCommand: petCommand, setTarget: setTarget, spawn: spawn, pull: pull, tapGain: tapGain, tapHp: tapHp,
     press: press, update: update, reset: reset, blocked: blocked, readyAt: readyAt,
     eventTimes: function () { return events.map(function (ev) { return ev.t; }); },   // for the check script
     freeAt: freeAt, channelEndDelay: CED,                                              // for the check script

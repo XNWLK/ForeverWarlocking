@@ -5,6 +5,14 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-18
+- Life Tap costs 424 health plus your Spirit, as in the game data (it was a flat 424). Improved Life Tap still raises only
+  the mana. Its tooltip shows your real cost again, and the tooltip no longer fails to open.
+- Shadow Demo and Fire Demo use the sim's new 2/31/18 talents (Master Summoner and Fel Domination instead of Demonic
+  Embrace). Fel Domination cuts a summon by 5.5 s, Health Funnel heals 191 a second, and Drain Life's low ranks use the
+  game's whole numbers.
+- Phase 1 BiS gear follows the sim's newest lists: Fire Demo wears Decayer's Drape, and several items have a higher item level.
+
 ### 2026-12-17
 - Phase 1 BiS gear follows the sim's newest lists: Shadow Demo wears Prism of Duality again, and Fire Demo wears the
   Demonheart Skullcap and Demonheart Boots.

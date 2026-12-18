@@ -495,10 +495,11 @@ export function createHud(WL, handlers) {
     const rows = [[cost > 0.5 ? whole(cost) + ' Mana' : '', e.range ? e.range + ' yd range' : '']];
     rows.push([s.kind === 'channel' ? 'Channeled, ' + span(s.duration) : cast > 0.005 ? span(cast) + ' cast' : 'Instant', e.cd ? span(e.cd) + ' cooldown' : '']);
     if (s.shards) rows.push(['Reagent: Soul Shard', 'never runs out']);
-    if (s.healthCost) rows.push(['Costs ' + whole(s.healthCost) + ' health', '']);
+    const hp = key === 'lifeTap' && lastCombat && lastCombat.tapHp ? lastCombat.tapHp() : s.healthCost;
+    if (hp) rows.push(['Costs ' + whole(hp) + ' health', '']);
     const notes = [yours(key)];
     if (key === 'lifeTap') {                               // what a tap gives you, and when the sim taps with this build
-      notes.push({ text: 'For you: about ' + whole(combat.tapGain()) + ' mana a tap.', yours: true });   // with Improved Life Tap and set bonuses (sim v251)
+      if (lastCombat) notes.push({ text: 'For you: about ' + whole(lastCombat.tapGain()) + ' mana a tap.', yours: true });   // with Improved Life Tap and set bonuses (sim v251)
       ['lifeTapNeed', 'lifeTapBelow', 'lifeTapPet'].forEach(function (action) {
         if (WL.expandGroups(c.build).indexOf(action) >= 0 && WL.actionLabel) notes.push('This build in the sim: ' + WL.actionLabel(c.build, action) + '.');
       });
@@ -623,7 +624,7 @@ export function createHud(WL, handlers) {
     const health = Math.max(0, Math.min(S.health, c.stats.maxHealth));
     setText(el.health, amount(health, c.stats.maxHealth));
     setWidth(el.health.previousElementSibling, 100 * health / c.stats.maxHealth);
-    setClass(el.health.parentElement, 'low', health <= 2 * (c.spells.lifeTap.healthCost || 0));
+    setClass(el.health.parentElement, 'low', health <= 2 * (c.tapHp ? c.tapHp() : c.spells.lifeTap.healthCost || 0));
     // A light edge on the mana bar while Spirit is giving mana back (no mana spent for 5 seconds).
     setClass(el.manaFill.parentElement, 'regen', !S.over && combat.spiritIn() === 0 && mana < c.stats.maxMana - 0.5);
     if (combat.timed && !(c.boss && ti > 1)) {          // a boss fight's adds have health of their own

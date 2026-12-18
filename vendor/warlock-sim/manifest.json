@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "d47177e",
-    "subject":  "v273: four new Phase 1 raid items (Legion Commander Mantle, Grips of Tortured Worlds, Defiance Waistcord, Drape of the Black March); patch notes",
+    "commit":  "98991c6",
+    "subject":  "v274: new Demonology builds, item-level raises, game-data spell values, BiS rerun",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-18 03:06",
+    "synced":  "2026-12-18 17:48",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
