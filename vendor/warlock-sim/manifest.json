@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "9b3fb0c",
-    "subject":  "v272: Wild God\u0027s Blessing, Left Tusk of Umbrinoth, Bark / Shard of the Scale (+33 vs Dragonkin each), Draconic Infused Emblem unique; patch notes",
+    "commit":  "d47177e",
+    "subject":  "v273: four new Phase 1 raid items (Legion Commander Mantle, Grips of Tortured Worlds, Defiance Waistcord, Drape of the Black March); patch notes",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-18 02:50",
+    "synced":  "2026-12-18 03:06",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
