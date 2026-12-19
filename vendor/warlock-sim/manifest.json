@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "4f7d543",
-    "subject":  "v277: upgrades Items choice Pre-BiS / Phase 1 (raid loot included), sources for five Barrow Deeps items",
+    "commit":  "71eae22",
+    "subject":  "v278: remove your builds from the ranking (Ô£ò, asks first); step 8 Add to the ranking saves and sims at once",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-19 17:53",
+    "synced":  "2026-12-19 20:13",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
