@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "bbbd077",
-    "subject":  "v276: the new layout is the page at /WarlockSIM/ (classic kept as classic.html, local only), fight-length table refreshed",
+    "commit":  "4f7d543",
+    "subject":  "v277: upgrades Items choice Pre-BiS / Phase 1 (raid loot included), sources for five Barrow Deeps items",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-19 03:54",
+    "synced":  "2026-12-19 17:53",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
