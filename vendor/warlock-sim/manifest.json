@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "71eae22",
-    "subject":  "v278: remove your builds from the ranking (Ô£ò, asks first); step 8 Add to the ranking saves and sims at once",
+    "commit":  "6e3c51d",
+    "subject":  "v279: the page fits the window on wide screens (no page scrolling), ranking/analytics split line, Charts as an analytics tab",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-19 20:13",
+    "synced":  "2026-12-19 20:47",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
