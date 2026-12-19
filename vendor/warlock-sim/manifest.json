@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "af3e773",
-    "subject":  "v275: faster engine (about 11%), the same numbers bit for bit",
+    "commit":  "bbbd077",
+    "subject":  "v276: the new layout is the page at /WarlockSIM/ (classic kept as classic.html, local only), fight-length table refreshed",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-18 18:37",
+    "synced":  "2026-12-19 03:54",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
