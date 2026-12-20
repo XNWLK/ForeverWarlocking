@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "f61b5f4",
-    "subject":  "v281: Stamina stat weight; weights follow Rank for",
+    "commit":  "b7529fa",
+    "subject":  "v282: Sim bar and gear builder looks (mockups 2 and 4)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-20 15:38",
+    "synced":  "2026-12-20 16:05",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
