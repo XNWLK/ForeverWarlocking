@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "6e3c51d",
-    "subject":  "v279: the page fits the window on wide screens (no page scrolling), ranking/analytics split line, Charts as an analytics tab",
+    "commit":  "8135342",
+    "subject":  "v280: items against one kind of enemy",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-19 20:47",
+    "synced":  "2026-12-20 15:05",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
