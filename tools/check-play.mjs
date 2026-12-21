@@ -401,6 +401,18 @@ attempt('stopped cast', () => {
   c.update(0.4, STILL);
   check(c.press('corruption', STILL).reason === 'busy', 'an instant has no global cooldown');
 });
+attempt('the target of a press', () => {
+  const log = [], c = fresh(demo, 'human', {}, { targets: 2, log });
+  const last = () => log.filter(e => e.type === 'cast').pop();
+  c.setTarget(1); c.press('curseOfElements', STILL);
+  c.update(c.readyAt() - 0.2, STILL);
+  c.press('corruption', STILL); c.setTarget(2);
+  c.update(c.readyAt() + 0.5, STILL);
+  check(last().key === 'corruption' && last().target === 1 && c.state.target === 2, 'a remembered press must go to the target it was pressed at, and yours stay the new one');
+  c.update(c.readyAt() + 1, STILL);
+  c.press('curseOfElements', STILL, 1);
+  check(last().key === 'curseOfElements' && last().target === 1 && c.state.target === 2, 'a press meant for another target (Latency) went elsewhere');
+});
 
 // ---------- 4. codes, links, lessons ----------
 part('codes, links, lessons');

@@ -1625,7 +1625,8 @@ export function createCombat(opts) {
     return { ok: true };
   }
 
-  function press(key, ctx) {
+  // ti (optional): the target the press was meant for, when it is not the one you have now (a press the Latency setting held up).
+  function press(key, ctx, ti) {
     if (ctx) lastCtx = ctx;
     if (S.over) return fail(key, 'dead');
     if (key === 'racial') return useRacial();
@@ -1633,10 +1634,20 @@ export function createCombat(opts) {
     if (!table[key] && key !== 'summon') return fail(key, 'unknown');
     const free = readyAt();
     if (free > S.t + EPS) {
-      if (free - S.t <= QUEUE_WINDOW) { queued = { key: key }; return { ok: true, queued: true }; }
+      if (free - S.t <= QUEUE_WINDOW) { queued = { key: key, target: ti || S.target }; return { ok: true, queued: true }; }
       return fail(key, 'busy');
     }
-    return tryCast(key, ctx);
+    return castAt(key, ctx, ti);
+  }
+  // A spell goes to the target you had when you pressed it, as in the game, also when you have picked another one since. If
+  // that one has fallen, it goes to the one you have now.
+  function castAt(key, ctx, ti) {
+    const mine = S.target;
+    if (!ti || ti === mine || !alive(ti)) return tryCast(key, ctx);
+    S.target = ti;
+    const did = tryCast(key, ctx);
+    if (!S.over && S.target !== mine && alive(mine)) S.target = mine;
+    return did;
   }
 
   // A dummy joins the fight (or comes back after it fell) with full health and nothing on it.
@@ -1930,7 +1941,7 @@ export function createCombat(opts) {
         const q = queued;
         queued = null;
         advance(queueAt);
-        tryCast(q.key, ctx);
+        castAt(q.key, ctx, q.target);
       } else if (idleAt <= now + EPS && idleAt <= endAt() + EPS) {
         advance(idleAt);
         if (S.t < endAt() - EPS) useManaItems();         // the engine's decide: mana items, then the walk

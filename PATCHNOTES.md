@@ -9,7 +9,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 **Fights**
 - Item procs (Soulrip Staff, Prism of Duality) work in every fight. After a Reset or the pull timer they hardly went off
   until you changed your build, race or gear, so your DPS came out a little too low.
-- With the Latency setting, a late press never lands in the next fight after a Reset.
+- A spell you press just before you are free goes to the target you had when you pressed it, also when you have switched
+  target since. The same with the Latency setting, and a late press never lands in the next fight after a Reset.
 - Stopping a cast bar (moving, jumping, Escape) also stops its global cooldown, so you can press an instant spell at once.
 - Onyxia: the screen no longer keeps shaking when the fight ends during her roar.
 - The sim's next cast counts the time left from the moment you are free, so it is right more often near the end.

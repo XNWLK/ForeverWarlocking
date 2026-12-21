@@ -1329,9 +1329,9 @@ function press(key) {
   if (!key || replay.state.active) return;
   if (bossOn && bossFight.feared()) { hud.showError('You are feared'); return; }
   const late = Math.max(0, Number(getSetting('latency')) || 0);
-  if (late > 0) {                                          // it arrives later - and never in the next fight
-    const fight = fightNumber;
-    window.setTimeout(function () { if (fightNumber === fight) { combat.update(fightClock, ctx); combat.press(key, ctx); } }, late);
+  if (late > 0) {                                          // it arrives later, for the target you had when you pressed it - and never in the next fight
+    const fight = fightNumber, ti = combat.state.target;
+    window.setTimeout(function () { if (fightNumber === fight) { combat.update(fightClock, ctx); combat.press(key, ctx, ti); } }, late);
     return;
   }
   combat.update(fightClock, ctx);
