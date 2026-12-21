@@ -5,6 +5,31 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-22
+**Fights**
+- Item procs (Soulrip Staff, Prism of Duality) work in every fight. After a Reset or the pull timer they hardly went off
+  until you changed your build, race or gear, so your DPS came out a little too low.
+- With the Latency setting, a late press never lands in the next fight after a Reset.
+- Onyxia: the screen no longer keeps shaking when the fight ends during her roar.
+- The sim's next cast counts the time left from the moment you are free, so it is right more often near the end.
+
+**Review and history**
+- "What it cost you" and the uptimes judge a dummy that fell early by the time it stood, not by the whole fight.
+- A channel that missed is no longer drawn as a full channel in the timeline.
+- "Watch it again" shows resists, Health Funnel, and your demon's death and return.
+- A fight in the History keeps its own name when you start another challenge right after it.
+
+**The page**
+- The sim average is there sooner when you change several things quickly.
+- Playing in two tabs no longer loses bests, grades or lessons.
+- Links to a boss fight open that boss, and your earlier Onyxia results are kept. A link with a wrong date no longer stops
+  the game from starting.
+- Only one window is open at a time, and the review waits until you close the one you are reading. With a window open, Tab
+  goes from button to button, and Escape closes it even while you type.
+- Links to the page show a picture and a short description when posted in a chat.
+- If your browser has 3D graphics switched off, the page says so and what to try. Copy buttons no longer get stuck on
+  "Copied", and long sessions use less graphics memory.
+
 ### 2026-12-21
 - The Moonkin aura in your buffs is now called "Moonkin / Feral aura", as in the sim: either Druid brings it, and the two
   don't stack. It still gives 3% crit.

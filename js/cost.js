@@ -39,8 +39,9 @@ export function costs(d) {
   if (thrown > 0.3) add('stopped', 'Casts you stopped', (stopped.length === 1 ? 'One cast' : stopped.length + ' casts') + ' stopped by moving or by hand, after ' + thrown.toFixed(1) + ' s of casting in all', thrown * rate);
 
   // DoTs and Curse of the Elements that were on a dummy for less time than the sim keeps them there.
+  // A dummy that fell early (or joined late) is judged by the time it stood; the sim's targets all last to the end.
   for (let i = 1; i <= d.targets; i++) {
-    const seen = {};
+    const up = k.alive && k.alive[i] > 0 ? Math.min(T, k.alive[i]) : T, during = up < T - 1 ? '% of the time it stood; the sim: ' : '% of the fight; the sim: ', seen = {};
     Object.keys(k.uptime).forEach(function (id) { if (id.indexOf(i + ':') === 0) seen[id.slice(String(i).length + 1)] = true; });
     if (sim) Object.keys(sim.uptime || {}).forEach(function (id) {
       const m = i === 1 ? /^(?:dot:(.+)|(coe))$/.exec(id) : new RegExp('^(?:dot' + i + ':(.+)|deb' + i + ':(coe))$').exec(id);
@@ -50,10 +51,10 @@ export function costs(d) {
     if (sim && (seen.baneOfAgony || seen.baneOfDoom) && table.baneOfAgony) {
       const simKey = function (key) { return i === 1 ? 'dot:' + key : 'dot' + i + ':' + key; };
       const simPct = (sim.uptime[simKey('baneOfAgony')] || 0) + (sim.uptime[simKey('baneOfDoom')] || 0);
-      const mine = (k.uptime[i + ':baneOfAgony'] || 0) + (k.uptime[i + ':baneOfDoom'] || 0), missing = simPct / 100 * T - mine;
-      if (missing >= 1 && simPct - 100 * mine / T >= 2) {
+      const mine = (k.uptime[i + ':baneOfAgony'] || 0) + (k.uptime[i + ':baneOfDoom'] || 0), missing = simPct / 100 * up - mine;
+      if (missing >= 1 && simPct - 100 * mine / up >= 2) {
         const span = d.spells.baneOfAgony.duration || 1, perSecond = table.baneOfAgony.tickDmg * table.baneOfAgony.ticks / span;
-        add('dots', 'No Bane' + where(i), 'a Bane was on for ' + Math.round(100 * mine / T) + '% of the fight; the sim: ' + Math.round(simPct) + '%', missing * (perSecond - rate * gcd / span));
+        add('dots', 'No Bane' + where(i), 'a Bane was on for ' + Math.round(100 * mine / up) + during + Math.round(simPct) + '%', missing * (perSecond - rate * gcd / span));
       }
     }
     Object.keys(seen).forEach(function (key) {
@@ -62,12 +63,12 @@ export function costs(d) {
       if (!sim || (!curse && !(table[key] && table[key].ticks))) return;
       const simPct = sim.uptime[i === 1 ? (curse ? 'coe' : 'dot:' + key) : (curse ? 'deb' + i + ':coe' : 'dot' + i + ':' + key)];
       if (simPct == null) return;
-      const mine = k.uptime[i + ':' + key] || 0, missing = simPct / 100 * T - mine;
-      if (missing < 1 || simPct - 100 * mine / T < 2) return;
-      const said = 'on for ' + Math.round(100 * mine / T) + '% of the fight; the sim: ' + Math.round(simPct) + '%';
+      const mine = k.uptime[i + ':' + key] || 0, missing = simPct / 100 * up - mine;
+      if (missing < 1 || simPct - 100 * mine / up < 2) return;
+      const said = 'on for ' + Math.round(100 * mine / up) + during + Math.round(simPct) + '%';
       if (curse) {
         const pct = (d.spells.curseOfElements && d.spells.curseOfElements.dmgTakenPct) || 0;
-        add('dots', 'Curse of the Elements down' + where(i), said + '. At least this much: the curse also takes away the dummy\'s resistance', missing * (res.byTarget[i] / T) * pct / 100);
+        add('dots', 'Curse of the Elements down' + where(i), said + '. At least this much: the curse also takes away the dummy\'s resistance', missing * (res.byTarget[i] / up) * pct / 100);
       } else {
         const span = d.spells[key].duration || 1, perSecond = table[key].tickDmg * table[key].ticks / span;
         add('dots', name(key) + ' down' + where(i), said, missing * (perSecond - rate * Math.max(gcd, table[key].cast || 0) / span));

@@ -7,8 +7,8 @@
 //
 // No drawing and no page access in this file, so it also runs in Node for the check.
 //
-// Not carried over (all off in the default settings): potions and runes, explosives, Power Infusion, Mana Tide,
-// Innervate.
+// Potions, runes and use trinkets are used by themselves at the engine's moments. Not carried over: explosives, Power
+// Infusion, Mana Tide, Innervate (js/main.js, buildConfig, switches them off for you and for the sim average).
 //
 // Where this goes further than the engine:
 // - Pets attack only while they are told to and stand in range of their target; in the engine the pet attacks the
@@ -251,10 +251,13 @@ export function createCombat(opts) {
     }
     S.targets = T;
     res = { total: 0, threat: 0, bySpell: {}, byTarget: new Array(N + 1).fill(0),
-            track: { busy: 0, uptime: {}, petActive: 0, wasted: 0, spirit: 0, moved: 0, interrupts: 0, pushbacks: 0, pushbackTime: 0, lifeTaps: 0,
+            track: { busy: 0, uptime: {}, alive: {}, petActive: 0, wasted: 0, spirit: 0, moved: 0, interrupts: 0, pushbacks: 0, pushbackTime: 0, lifeTaps: 0,
                      // for the review: when your first spell took effect (seconds into the fight), your mana, and DoTs cast over
                      first: null, spent: 0, tapMana: 0, tapLost: 0, tapsMoving: 0, minMana: stats.maxMana, noMana: 0, clips: [] } };
     events = []; order = 0; inst = 0; queued = null; resCache = {};
+    // The item procs' own cooldowns belong to the fight too: the clock starts at 0 again, so one left over would keep the item
+    // silent until the new fight is as old as the last one was (and would shift the proc dice of a seeded fight).
+    PRC.forEach(function (x) { x.icdUntil = -Infinity; }); IFX.forEach(function (x) { x.icdUntil = -1; });
     actOpen = ACT_POL === 'pull'; doomSeen = false;                  // each fight's cooldowns wait for its own opener / Doom
     Object.keys(trUntil).forEach(function (k) { delete trUntil[k]; }); revUntil = -1;   // no trinket buff or Revelation carried over
     P = makePet(build.pet);
@@ -1676,6 +1679,7 @@ export function createCombat(opts) {
       for (let i = 1; i <= N; i++) {
         const t = T[i];
         if (t.dead) continue;
+        k.alive[i] = (k.alive[i] || 0) + span;             // how long it stood: what its DoTs' uptime is a share of
         for (const key in t.dots) { const left = Math.min(to, t.dots[key].expires) - from; if (left > 0) k.uptime[i + ':' + key] = (k.uptime[i + ':' + key] || 0) + left; }
         for (const name in t.deb) {
           if (name === 'brand' && !(t.brandCharges > 0)) continue;
@@ -1960,9 +1964,7 @@ export function createCombat(opts) {
   // ---------- what the sim would cast next (a hint for practice; no part of the fight's rules) ----------
   // The build's priority list is asked the way the engine asks it, about the fight as it will stand at the moment
   // you are free again (a spell you are still casting counts as landed). The engine's boss is the lowest-numbered
-  // dummy still standing, its extra targets the others in order. Two things the engine does are left out: near the
-  // end of a fight it works out whether a DoT still pays for itself (here its older rule: two ticks must fit), and it
-  // times cooldowns around Bane of Doom's explosion.
+  // dummy still standing, its extra targets the others in order.
   // remaining: seconds the fight still lasts (Infinity when nobody knows).
   // Returns null when the list has nothing to cast, else { key, target, action (its line in the list, or null),
   // racial (true = the sim would use the race's cooldown first), why ('havoc', 'mana' or 'moving' for a cast that
@@ -2000,8 +2002,10 @@ export function createCombat(opts) {
     const itemAmt = function (c) { return c.manaRestore.amount || stats.maxMana * c.manaRestore.pct / 100; };
     if (!walk) MANA_ITEMS.forEach(function (c) { if (itemReady(c) && stats.maxMana - mana >= itemAmt(c) && !(c.healthCost && S.health <= Math.round(c.healthCost * selfTakenMult()))) mana = Math.min(stats.maxMana, mana + itemAmt(c)); });
 
+    // The time left counts from the moment you are free, like the clock above (the engine decides then).
+    const left = remaining == null ? Infinity : walk || S.fightStart === null ? remaining : Math.max(0, remaining - (at - S.t));
     const view = {
-      t: at - off, remaining: remaining == null ? Infinity : remaining, cfg: cfg, build: build, spells: SPELLS,   // spells: sim v238 (the build's ranks)
+      t: at - off, remaining: left, cfg: cfg, build: build, spells: SPELLS,   // spells: sim v238 (the build's ranks)
       mana: mana, maxMana: stats.maxMana, shards: shards, cds: shift(S.cds), buffs: shift(buffs),
       targetHpPct: T[boss].hpPct, brandCharges: T[boss].brandCharges,
       multiTargets: standing.length, havocTarget: havoc ? standing.indexOf(havoc) + 1 : wantsHavoc ? 2 : 0, nextTarget: 0, actionIndex: 0,

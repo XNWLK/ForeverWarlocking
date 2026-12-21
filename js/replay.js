@@ -5,9 +5,9 @@
 
 const STEP = 0.1;                                          // seconds between two samples
 // What of an event the replay needs to show it again (numbers, bolts, bursts, deaths).
-const FIELDS = ['type', 'key', 'target', 'amount', 'crit', 'pet', 'school', 'castTime', 'channel', 'last', 'timed', 'stopped', 'source', 'reason', 'glance', 'died', 'fx'];
+const FIELDS = ['type', 'key', 'target', 'amount', 'crit', 'pet', 'school', 'castTime', 'channel', 'last', 'timed', 'stopped', 'source', 'reason', 'glance', 'died', 'fx', 'resisted', 'immune', 'dodge', 'src', 'harvest'];
 // bossfx: a look of a boss fight (her breath, a fireball, the lava ...), with what js/boss.js needs to play it again.
-const SHOWN = { cast: 1, hit: 1, tick: 1, miss: 1, havoc: 1, apply: 1, death: 1, interrupt: 1, mana: 1, proc: 1, bossfx: 1 };
+const SHOWN = { cast: 1, hit: 1, tick: 1, miss: 1, havoc: 1, apply: 1, death: 1, interrupt: 1, mana: 1, proc: 1, bossfx: 1, petHeal: 1, petDeath: 1, summon: 1 };
 
 function byId(id) { return document.getElementById(id); }
 function clockText(t) { const s = Math.max(0, t); return Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2); }
@@ -30,7 +30,7 @@ export function createReplay(handlers) {
     samples.push(s);
   }
   function event(t, e) {
-    if (!SHOWN[e.type] || e.type === 'mana' && e.source !== 'Life Tap') return;
+    if (!SHOWN[e.type] || e.type === 'mana' && e.source !== 'Life Tap' || e.type === 'petHeal' && e.src !== 'funnel') return;
     const copy = { t: t };
     FIELDS.forEach(function (f) { if (e[f] !== undefined) copy[f] = e[f]; });
     events.push(copy);

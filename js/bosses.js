@@ -8,15 +8,16 @@ const DEFS = { onyxia: ONYXIA, testbed: TESTBED };
 
 // The list in the Bosses window (a definition with `hidden` is left out: test fights).
 export const BOSSES = Object.keys(DEFS).map(function (k) { return DEFS[k]; }).filter(function (d) { return !d.hidden; });
-export function bossDef(id) { return DEFS[id] || null; }
+export function bossDef(id) { return Object.prototype.hasOwnProperty.call(DEFS, id) ? DEFS[id] : null; }   // an id can come from a link: 'constructor' is no boss
 
 // The challenge main.js starts: target 1 is the boss, its health on the clock (the curve); adds come in by themselves.
+// share: its name in a link, and in the list of your results.
 export function bossChallenge(id) {
-  const b = DEFS[id];
+  const b = bossDef(id);
   if (!b) return null;
   const slots = b.slots, healths = [], absent = [];
   for (let i = 1; i < slots.length; i++) { healths.push(slots[i].health); if (slots[i].absent) absent.push(i); }
-  return { id: 'boss:' + id, boss: id, name: b.name, text: b.short, long: b.text, targets: slots.length - 1, fight: { timed: true, seconds: b.seconds },
+  return { id: 'boss:' + id, boss: id, share: 'boss:' + id, name: b.name, text: b.short, long: b.text, targets: slots.length - 1, fight: { timed: true, seconds: b.seconds },
            curve: b.curve, immune: b.immune || null, healths: healths, absent: absent, simTargets: 1, sim: b.sim };
 }
 

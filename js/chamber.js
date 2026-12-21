@@ -317,3 +317,14 @@ export function makeRangeRings(ranges, edge) {
   });
   return group;
 }
+// Frees a set of rings: the graphics card keeps shapes and pictures until it is told to let go. Everything here was made
+// for this one set, but the shape of the labels: all sprites there are share one.
+export function dropRangeRings(group) {
+  if (!group) return;
+  group.removeFromParent();
+  group.children.forEach(function (o) {
+    if (!o.isSprite) o.geometry.dispose();
+    if (o.material.map) o.material.map.dispose();
+    o.material.dispose();
+  });
+}

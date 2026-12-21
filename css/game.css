@@ -51,6 +51,7 @@ button.wide { display: block; width: 100%; margin-top: 8px; }
 #hud input, #hud textarea { user-select: text; font: inherit; font-size: 12px; color: var(--ink); background: rgba(0, 0, 0, 0.5); border: 1px solid var(--line); border-radius: 5px; padding: 2px 5px; }
 #hud input[type="number"] { width: 62px; }
 #hud input:focus, #hud textarea:focus { outline: 1px solid var(--accent); }
+.review:focus, .panel:focus { outline: none; }   /* a window or panel takes the keyboard when it opens; what is on it shows its own outline */
 #hud textarea { display: block; width: 100%; margin-top: 3px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
 .form, #importPanel { display: grid; gap: 8px; }
 .form label, #importPanel label { display: block; font-size: 12px; }

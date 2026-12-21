@@ -19,6 +19,9 @@ export function createRecorder() {
     } else if (e.type === 'interrupt' && latest && latest.key === e.key && latest.kind !== 'instant' && !latest.stopped && at < latest.at + latest.len - 0.02) {
       latest.stopped = e.reason || 'stopped';
       latest.len = Math.max(0, at - latest.at);
+      if (latest.kind === 'cast') latest.gcd = 0;          // its global cooldown stopped with it
+    } else if (e.type === 'miss' && !e.tick && !e.pet && latest && latest.kind === 'channel' && latest.key === e.key && at - latest.at < 0.001) {
+      latest.kind = 'instant'; latest.len = 0; latest.missed = true;   // a channel that missed never runs: only its global cooldown is gone
     } else if ((e.type === 'tick' || e.type === 'miss') && e.tick !== false && latest && latest.kind === 'channel' && latest.key === e.key && !e.pet) {
       // A tick of the channel you are in (Hellfire, Rain of Fire, Drain Life, Wrack): one mark however many targets it hit.
       const ticks = latest.ticks || (latest.ticks = []), lastTick = ticks[ticks.length - 1];

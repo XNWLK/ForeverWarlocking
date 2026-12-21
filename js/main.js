@@ -1,6 +1,6 @@
 // Forever Warlocking - start-up and the frame loop.
 import * as THREE from 'three';
-import { buildChamber, makeRangeRings, HALF } from './chamber.js';
+import { buildChamber, makeRangeRings, dropRangeRings, HALF } from './chamber.js';
 import { makeDummy, makeBeam } from './models.js';
 import { makeWarlock } from './warlock.js';
 import { createControls } from './controls.js';
@@ -13,7 +13,7 @@ import { createPet } from './pets.js';
 import { createEffects, SPELL_FX } from './effects.js';
 import { createPanels } from './panels.js';
 import { createSound } from './sound.js';
-import { createExtras, gradeFor } from './extras.js';
+import { createExtras, gradeFor, sayOn } from './extras.js';
 import { keyCombo, mouseCombo, wheelCombo, hasModifier, isWheel, plainKey } from './keys.js';
 import { createRecorder } from './record.js';
 import { createEncounter } from './encounter.js';
@@ -46,7 +46,14 @@ const GAPS = SPOTS.map(function (a) { return SPOTS.map(function (b) { return a &
 // ---------- the scene ----------
 const canvas = document.getElementById('scene');
 // 'high-performance' asks a laptop with two graphics chips for the strong one.
-const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {                                              // no 3D graphics in this browser: say so, then stop here
+  if (window.cannotStart) window.cannotStart('Forever Warlocking is drawn in 3D, and this browser has 3D graphics (WebGL) switched off or cannot use them. What to try: ' +
+    'turn on hardware acceleration (graphics acceleration) in the browser\'s settings and start the browser again; update the browser and the graphics driver; or open this page in another browser.');
+  throw e;
+}
 const FULL_DETAIL = Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2);   // phones have very dense screens and small graphics chips
 renderer.setPixelRatio(FULL_DETAIL);
 renderer.shadowMap.enabled = true;
@@ -221,6 +228,9 @@ let fightBest = null, challengeOut = null;                 // what this fight ca
 let fightLogged = false;                                   // this fight is on the list of your results (once it has ended)
 let progressDue = false;                                   // this fight goes on the Progress page once the sim's number is in
 let historyDue = false;                                    // this fight goes into the fight history (js/fights.js) once the sim's number is in
+let ended = null;                                          // what the fight was when it ended ({ title, challenge }): a challenge or a setting you pick next is not its name
+let fightNumber = 0;                                       // goes up with every new fight: a key press on its way (the Latency setting) is not for the next one
+let reviewDue = null;                                      // the fight whose review opens by itself as soon as the window you are reading is closed
 let diedOf = null;                                         // a boss fight that killed you: { at (seconds), what }
 let raceBest = null;                                       // your best in this fight, for the race in the meter: its damage curve, or just its pace
 // Procs you got and what became of them (the "Proc watch" drill): open = the one that is up, list = the ones before.
@@ -775,7 +785,7 @@ function procNotes() {
 }
 // The fight that is set up, in a few words (for the result picture).
 function fightWords() {
-  if (challenge) return (challenge.encounter ? 'Encounter: ' : challenge.seeded ? '' : 'Drill: ') + challenge.name;
+  if (challenge) return (challenge.boss ? 'Boss: ' : challenge.encounter ? 'Encounter: ' : challenge.drill ? 'Drill: ' : '') + challenge.name;
   const f = fightOptions();
   return (targets === 1 ? '1 dummy' : targets + ' dummies') + '  \u00b7  ' + (f.endless ? 'infinite health' + (f.endless === 'execute' ? ', execute range' : '') : f.timed ? f.seconds + ' s' : character.dummyHealth.toLocaleString('en-US') + ' health' + (targets > 1 ? ' each' : '')) +
     (f.moveEvery > 0 && f.moveDuration > 0 ? '  \u00b7  moving ' + f.moveDuration + ' s every ' + f.moveEvery + ' s' : '') + (f.hitEvery > 0 ? '  \u00b7  a hit every ' + f.hitEvery + ' s' : '');
@@ -793,7 +803,7 @@ function resultPicture(how, button) {
     return { name: combat.spells[k] ? combat.spells[k].name : CARD_NAMES[k] || trName || k, pct: 100 * sums[k] / res.total,
              icon: WL.ICONS[CARD_ICONS[k]] || (pet ? WL.ICONS['pet_' + character.build.pet] : iconFor(k)) || '' };
   });
-  const say = function (text) { const was = button.textContent; button.textContent = text; window.setTimeout(function () { button.textContent = was; }, 1800); };
+  const say = function (text) { sayOn(button, text); };
   makeCard({ name: getName('warlock'), build: character.build.short, race: WL.RACES[character.raceKey].name, raceIcon: WL.ICONS['race_' + character.raceKey] || '',
              fight: fightWords(), dps: seconds > 0 ? res.total / seconds : 0, seconds: seconds, simDps: simResult ? simResult.dps : 0,
              grade: drill && drill.grade ? drill.grade : '', curve: myCurve.slice(), simCurve: simResult && simResult.curve ? simResult.curve : null, spells: spells,
@@ -830,6 +840,7 @@ function reviewData() {
 function showReview() {
   if (!combat || combat.fightSeconds() <= 0) { hud.showError('Nothing to review yet: fight first'); return; }
   const d = reviewData();
+  reviewDue = null;
   panels.showReview(Object.assign(d, {
     picture: resultPicture, replay: combat.state.over && replay.has() ? startReplay : null,
     curve: myCurve, challenge: challengeResult(), copy: extras.copy, best: settleBest(),
@@ -860,18 +871,23 @@ function saveHistory(force) {
   if (!simResult && !force) return;
   historyDue = false;
   const d = reviewData(), seconds = d.seconds, dps = combat.result.total / seconds, names = [1, 2, 3].map(function (i) { return hud.dummyName(i); });
-  const c = challengeResult();
+  // Left for another challenge (or a preset, another dummy health ...), those are set already: the fight keeps its own
+  // name, and its own challenge without a grade (the sim's number never came).
+  const was = ended || { title: fightTitle(), challenge: challenge }, own = was.challenge;
+  const c = own === challenge ? challengeResult() : own ? { name: own.name, waiting: true, lesson: !!own.lesson } : null;
+  d.sameDice = !!(own && own.seeded);
   const review = Object.assign({}, d, { curve: myCurve.slice(), opener: aids.openerResult(simResult, d.record), challenge: c ? Object.assign({}, c, { link: null, lesson: c.lesson ? { passed: c.lesson.passed, rows: c.lesson.rows } : null }) : null });
   delete review.icon; delete review.dummyName;
   let plain = null;
   try { plain = JSON.parse(JSON.stringify(review)); } catch (e) { return; }   // functions and the like fall away
-  saveFight({ at: Date.now(), title: fightTitle(), build: character.build.short, race: WL.RACES[character.raceKey].name, racial: d.racialName,
+  saveFight({ at: Date.now(), title: was.title, build: character.build.short, race: WL.RACES[character.raceKey].name, racial: d.racialName,
               dps: Math.round(dps), simDps: simResult ? Math.round(simResult.dps) : 0, seconds: Math.round(seconds * 10) / 10,
               names: names, review: plain, log: hud.fightLog() }).catch(function () { /* this browser keeps nothing: the History window says so */ });
 }
 // Opens a kept fight in the review window, as it was (without the parts that only make sense right after it).
 function openStoredFight(f) {
   const r = f.review;
+  reviewDue = null;
   panels.showReview(Object.assign({}, r, {
     icon: function (key) { return key === 'racial' ? WL.ICONS[RACIAL_ICON[f.racial]] || '' : key === 'amplifyCurse' ? WL.ICONS.talent_amplifyCurse || '' : WL.ICONS[key] || ''; },
     dummyName: function (i) { return f.names[i - 1] || 'Dummy ' + i; }, copy: extras.copy, picture: null, replay: null, best: null, history: null,
@@ -880,7 +896,7 @@ function openStoredFight(f) {
 }
 
 // The DPS sim's average for this character on these dummies, worked out on another processor core.
-let simWorker = null, simJob = 0, reviewEnds = false;
+let simWorker = null, simBroken = false, simJob = 0, reviewEnds = false;
 // The spells of this character that can be cast before the fight so that they land as it begins.
 function precastChoices() {
   return (WL.PRECAST_SPELLS || []).filter(function (k) { return character.bar.indexOf(k) >= 0 && combat.table[k] && combat.table[k].cast > 0; });
@@ -906,18 +922,22 @@ function askSimAverage(seconds) {
   simEnded = seconds > 0;
   hud.setSimAverage(null);
   try {
+    // A worker that failed at something still finishes what else it was asked, but the next question gets a new one.
+    if (simBroken && simWorker) { simWorker.terminate(); simWorker = null; }
     if (!simWorker) {
+      simBroken = false;
       simWorker = new Worker('js/sim-worker.js' + new URL(import.meta.url).search);   // the same version as this file
       simWorker.onmessage = function (e) {
         if (e.data.id !== simJob) return;
         simResults[e.data.precast || ''] = e.data;
         useSimResult();
       };
-      simWorker.onerror = function () { simWorker = null; };
+      simWorker.onerror = function () { simBroken = true; };
     }
     const fight = fightOptions(), simConfig = clone(config);
     if (challenge && challenge.sim) Object.assign(simConfig.fight, challenge.sim);   // an encounter: the even fight the sim plays instead
     if (fight.endless) simConfig.fight.executePct = fight.endless === 'execute' ? 101 : 0;
+    // The worker drops every job with an older id than the newest one it hears of, also one it is in the middle of.
     const job = { id: ++simJob, build: clone(character.build), race: character.raceKey, config: simConfig, targets: (challenge && challenge.simTargets) || targets,
                   health: (challenge && challenge.simHealth) || character.dummyHealth * targets, timed: fight.timed || !!fight.endless,
                   seconds: fight.endless ? (simEnded ? Math.max(ENDLESS_SIM, Math.ceil(seconds) + 120) : ENDLESS_SIM) : fight.seconds, cut: simEnded ? seconds : 0,
@@ -989,6 +1009,7 @@ function onCombatEvent(e) {
   showLooks(e, false);
   if (e.type === 'death' && e.last) {
     manaEnd = combat.state.mana;                           // what you had left: it keeps regenerating after the fight
+    ended = { title: fightTitle(), challenge: challenge };
     sampleReplay(true);
     noteResult();
     progressDue = !combat.endless;
@@ -998,8 +1019,16 @@ function onCombatEvent(e) {
     const fight = combat, mine = settleBest(), drill = challengeResult();
     const better = (mine && mine.record && mine.previous) || (drill && drill.record);
     window.setTimeout(function () { if (combat === fight && combat.state.over) sound.play(better ? 'best' : 'fightEnd'); }, 500);
-    if (!e.stopped) window.setTimeout(function () { if (combat.state.over && !replay.state.active) showReview(); }, 1200);   // the review opens by itself (ended by you: it is open already)
+    if (!e.stopped) window.setTimeout(function () { reviewByItself(fight); }, 1200);   // ended by you: it is open already
   }
+}
+// The review opens by itself after a fight - but it does not push away a window you have opened since: it waits until
+// that one is closed.
+function reviewByItself(fight) {
+  reviewDue = null;
+  if (combat !== fight || !combat.state.over || replay.state.active) return;
+  if (openWindow() && (!panels.reviewOpen() || panels.reviewStored())) { reviewDue = fight; return; }
+  showReview();
 }
 
 // Shadow Trance and Decimation, made hard to miss (a switch): a word at the top, a chime, a strong glow on the button.
@@ -1221,7 +1250,7 @@ function newCharacter() {
   // Range rings around your target: your spell range, Drain Life, the Succubus. Destructive Reach lengthens only
   // Destruction spells and Grim Reach only Affliction spells (Xn, 2026-10-16), so when the two trees reach different
   // distances each gets its own ring (Xn: "add a second ring"): Affliction violet, Destruction pink.
-  if (rings) scene.remove(rings);
+  dropRangeRings(rings);
   const list = [], reach = {};
   bar.forEach(function (k) {
     const e = combat.table[k], tree = WL.SPELLS[k] && WL.SPELLS[k].tree;
@@ -1260,7 +1289,7 @@ function resetFight() {
   recorder.reset();
   encounter.reset();
   sound.stopCasting();
-  diedOf = null;
+  diedOf = null; ended = null; reviewDue = null; fightNumber++;
   fightBest = null; challengeOut = null; fightLogged = false; progressDue = false; prevCast = null; castStopped = false; humming = false; bannerKind = '';
   myCurve = [0]; manaCurve = []; manaEnd = null;
   fightClock = 0;
@@ -1299,8 +1328,12 @@ function petOrder(mode) {
 function press(key) {
   if (!key || replay.state.active) return;
   if (bossOn && bossFight.feared()) { hud.showError('You are feared'); return; }
-  const late = Math.max(0, Number(getSetting('latency')) || 0), fight = combat;
-  if (late > 0) { window.setTimeout(function () { if (combat === fight) { combat.update(fightClock, ctx); combat.press(key, ctx); } }, late); return; }
+  const late = Math.max(0, Number(getSetting('latency')) || 0);
+  if (late > 0) {                                          // it arrives later - and never in the next fight
+    const fight = fightNumber;
+    window.setTimeout(function () { if (fightNumber === fight) { combat.update(fightClock, ctx); combat.press(key, ctx); } }, late);
+    return;
+  }
   combat.update(fightClock, ctx);
   combat.press(key, ctx);
 }
@@ -1457,6 +1490,26 @@ function showBossFrame() {
   bossFrame.box.classList.toggle('dead', pct <= 0);
 }
 
+// ---------- the windows in the middle and the panels under the top bar ----------
+// Only one window at a time: opening one closes the one that was open (they used to lie behind each other). Whoever opens
+// or closes one only sets its `hidden`; this watches for it.
+const WINDOWS = ['review', 'challenges', 'sheet', 'lessons', 'bossWin', 'historyWin', 'progressWin'].map(function (id) { return document.getElementById(id); });
+const PANELS = ['buildPanel', 'racePanel', 'importPanel', 'fightPanel', 'keysPanel'].map(function (id) { return document.getElementById(id); });
+function openWindow() { return WINDOWS.filter(function (w) { return !w.hidden; })[0] || null; }
+// The window or panel an element is in, or null.
+function boxOf(node) { return WINDOWS.concat(PANELS).filter(function (w) { return w.contains(node); })[0] || null; }
+function isField(node) { return node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement; }
+const watcher = new MutationObserver(function (changes) {
+  const opened = changes.filter(function (c) { return c.oldValue !== null && !c.target.hidden; }).map(function (c) { return c.target; });
+  const win = opened.filter(function (o) { return WINDOWS.indexOf(o) >= 0; }).pop();
+  if (win) WINDOWS.forEach(function (w) { if (w !== win) w.hidden = true; });
+  // The keyboard goes into what was opened, so that Tab goes through it - unless you are typing somewhere.
+  const to = win || opened.pop(), at = document.activeElement;
+  if (to && !to.contains(at) && !(isField(at) && !at.closest('[hidden]'))) to.focus({ preventScroll: true });
+  if (reviewDue && !openWindow()) reviewByItself(reviewDue);
+});
+WINDOWS.concat(PANELS).forEach(function (w) { watcher.observe(w, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true }); });
+
 // ---------- keys and mouse buttons ----------
 // Is this key, button or wheel turn (with its modifiers) bound to an action?
 function bound(combo) { return !!combo && (keyCodes.indexOf(combo) >= 0 || ACTION_BINDS.some(function (k) { return binds[k] === combo; })); }
@@ -1487,20 +1540,28 @@ function act(combo) {
   press(character.bar[slot]);
   return true;
 }
-function typing(e) { return e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement; }
+function typing(e) { return isField(e.target); }
 function usesAlt() { return keyCodes.concat(ACTION_BINDS.map(function (k) { return binds[k]; })).some(function (c) { return /(^|\+)Alt\+/.test(c || ''); }); }
 // Escape closes what is open; the rest is whatever the Keybinds panel says.
 window.addEventListener('keydown', function (e) {
-  if (e.metaKey || typing(e)) return;
+  if (e.metaKey) return;
+  if (typing(e)) {                                         // nothing you type is a key of the game; Escape closes the window or panel you type in
+    const box = e.code === 'Escape' && !e.isComposing ? boxOf(e.target) : null;
+    if (box) { e.target.blur(); if (WINDOWS.indexOf(box) >= 0) box.hidden = true; else hud.closePanels(); }
+    return;
+  }
+  // With a window or panel open, Tab (and Shift+Tab) goes from button to button as in any page, not to the next target;
+  // Enter then presses the button it is on.
+  if (e.code === 'Tab' && !e.ctrlKey && !e.altKey && (openWindow() || hud.anyPanelOpen())) return;
+  if (e.key === 'Enter' && e.target instanceof HTMLButtonElement && boxOf(e.target)) return;
   const combo = keyCombo(e);
   if (e.repeat) {                                          // a held key does nothing again - except zooming
     if (combo && (combo === binds.zoomIn || combo === binds.zoomOut)) act(combo);
     if (bound(combo)) e.preventDefault();
     return;
   }
-  if (e.code === 'Escape' && !bossWindow.hidden) { bossWindow.hidden = true; return; }
-  if (e.code === 'Escape' && extras.sheetOpen()) { extras.closeSheet(); return; }
-  if (e.code === 'Escape' && (panels.reviewOpen() || hud.anyPanelOpen())) { if (panels.reviewOpen()) panels.hideReview(); else hud.closePanels(); return; }
+  if (e.code === 'Escape' && openWindow()) { openWindow().hidden = true; return; }
+  if (e.code === 'Escape' && hud.anyPanelOpen()) { hud.closePanels(); return; }
   if (act(combo)) e.preventDefault();                      // also keeps the browser from acting on Ctrl+S, Alt+D and the like
   else if (/^Alt/.test(e.code) && usesAlt()) e.preventDefault();   // Alt by itself would open the browser's menu
 });
@@ -1526,6 +1587,17 @@ resize();
 
 // Results from before a fight could be opened with a precast do not compare with new ones: they start over (Xn).
 if (getSetting('resultsVersion') !== 2) { setSetting('bests', {}); setSetting('drills', {}); setSetting('resultsVersion', 2); }
+// Boss fights had no name of their own in the list of your results at first ("undefined"); the only boss then was Onyxia.
+(function () {
+  const all = getStore('history'), old = Object.keys(all).filter(function (k) { return k.indexOf('ch:undefined|') === 0; });
+  if (!old.length) return;
+  old.forEach(function (k) {
+    const to = 'ch:boss:onyxia' + k.slice('ch:undefined'.length);
+    all[to] = (all[to] || []).concat(all[k]).sort(function (a, b) { return a[0] - b[0]; }).slice(-30);
+    delete all[k];
+  });
+  saveStore('history');
+})();
 const savedKeys = getSetting('keys');
 if (Array.isArray(savedKeys) && savedKeys.length === ACTION_CODES.length) keyCodes = savedKeys.slice();
 // Opened from a share link: its setup replaces the one saved in this browser (keys, names and switches stay yours).
@@ -1558,7 +1630,12 @@ hud.log('Build: ' + character.build.short + '.');
 hud.log(isTouch ? 'Tap a spell to cast it. Hold a finger on a spell or a buff to read it.' : 'Cast with the keys on the action bar. Hover a spell or a buff to read it.');
 if (shared) {
   hud.log('Opened from a link: ' + character.build.short + ', ' + WL.RACES[character.raceKey].name + ', ' + targets + (targets > 1 ? ' dummies.' : ' dummy.'), 'proc');
-  if (shared.challenge && !extras.play(shared.challenge)) hud.log('The challenge in the link is not known here.');
+  if (shared.challenge) {
+    let known = false;
+    try { known = extras.play(shared.challenge); }
+    catch (e) { console.error(e); challenge = null; newCharacter(); }   // whatever a link says, the page starts: with your own fight
+    if (!known) hud.log('The challenge in the link is not known here.');
+  }
 }
 
 // ---------- a safeguard for weak graphics chips ----------
@@ -1701,7 +1778,7 @@ function frame() {
     dummies[i].setSelected(i === S.target);
   }
   const edge = bossOn ? dummies[S.target].radius : 0;
-  if (edge !== ringEdge) { scene.remove(rings); ringEdge = edge; rings = makeRangeRings(ringList, edge); scene.add(rings); }
+  if (edge !== ringEdge) { dropRangeRings(rings); ringEdge = edge; rings = makeRangeRings(ringList, edge); scene.add(rings); }
   rings.position.set(SPOTS[S.target].x, 0, SPOTS[S.target].z);
   rings.visible = getSetting('rings');
   if (bossOn) bossFight.room.update(time); else chamber.update(time);
@@ -1937,3 +2014,4 @@ window.FW = {
     return import('./bossbot.js').then(function (m) { return m.runBossBot(window.FW, id, opts).then(function (r) { console.log(m.summary(r)); return r; }); });
   }
 };
+document.getElementById('fatal').hidden = true;            // it runs: whatever was wrong on the way did not matter

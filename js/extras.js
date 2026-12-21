@@ -13,6 +13,7 @@ import { ENCOUNTERS, simFight } from './encounter.js';
 import { ROBES } from './warlock.js';
 import { lessonsFor } from './lessons.js';
 import { drawProgress } from './progress.js';
+import { BOSSES, bossChallenge } from './bosses.js';
 
 // Drills: short fights with one thing to practise. They do not change your saved fight settings.
 export const DRILLS = [
@@ -39,8 +40,11 @@ const DAILY = [
 const DAY = 86400000;
 function dayKey(offset) { return new Date(Date.now() + (offset || 0) * DAY).toISOString().slice(0, 10); }   // 'YYYY-MM-DD' in UTC
 function dayWords(key) { return new Date(key + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }); }
+// Null when there is no such day (a link can say anything: the 13th month, the 30th of February, a day before 1970).
 export function dailyFor(key) {
-  const v = DAILY[Math.floor(Date.parse(key + 'T00:00:00Z') / DAY) % DAILY.length];
+  const at = Date.parse(key + 'T00:00:00Z');
+  if (!(at >= 0) || new Date(at).toISOString().slice(0, 10) !== key) return null;
+  const v = DAILY[Math.floor(at / DAY) % DAILY.length];
   return { id: 'daily', daily: true, seeded: true, day: key, name: 'Today\'s fight (' + dayWords(key) + ')', word: key, seed: Number(key.replace(/-/g, '')),
            targets: v.targets, fight: Object.assign({}, v.fight), executePct: v.executePct, share: 'daily:' + key,
            text: v.text + ' Everyone has the same dice today.' };
@@ -109,12 +113,16 @@ function el(tag, text, className) {
   return node;
 }
 function tidy(text) { return String(text).replace(/\s*\[A\d+\]/g, '').replace(/\s*\*\s*\(+1\)+/g, '').replace(/ or has less than 0 s left/, '').replace(/, cast again on itself after its tick 0 \(0 = never\)/, '').replace(/ {2,}/g, ' '); }   // sim v232 / v233: the brand line at 0 s, the Wrack filler at tick 0 (as they were)
+// A word on a button for a moment ("Copied"), then its own again. Pressed once more meanwhile, it still knows its own.
+const saying = new WeakMap();                              // button -> { own: its own words, timer }
+export function sayOn(button, text) {
+  const now = saying.get(button), own = now ? now.own : button.textContent;
+  if (now) window.clearTimeout(now.timer);
+  button.textContent = text;
+  saying.set(button, { own: own, timer: window.setTimeout(function () { button.textContent = own; saying.delete(button); }, 1600) });
+}
 function copyText(text, button) {
-  function done(ok) {
-    const before = button.textContent;
-    button.textContent = ok ? 'Copied' : 'Could not copy';
-    window.setTimeout(function () { button.textContent = before; }, 1500);
-  }
+  function done(ok) { sayOn(button, ok ? 'Copied' : 'Could not copy'); }
   function fallback() {
     const box = document.createElement('textarea');
     box.value = text;
@@ -229,8 +237,9 @@ export function createExtras(WL, handlers) {
     Object.keys(SLOT_NAMES).forEach(function (k) {
       const entry = slots[k];
       if (!entry) return;
-      const item = entry.custom || (entry.id != null && WL.ITEMS && WL.ITEMS[entry.id]) || null;
-      rows.push([SLOT_NAMES[k], item ? item.name || 'An item without a name' : 'Item ' + entry.id + ' (this page does not know it yet)', item ? statText(item.stats) : '', item && item.quality ? item.quality : '']);
+      const id = entry.id != null ? entry.id : entry.worn;   // worn: an item whose effect is not played here (js/main.js, leaveOutEffects)
+      const item = entry.custom || (id != null && WL.ITEMS && WL.ITEMS[id]) || null;
+      rows.push([SLOT_NAMES[k], item ? item.name || 'An item without a name' : 'Item ' + id + ' (this page does not know it yet)', item ? statText(item.stats) : '', item && item.quality ? item.quality : '']);
     });
     const hand = statText(gb.manual);
     if (hand) rows.push(['Added by hand', 'What you typed into the sim\'s stats on top of your items', hand, '']);
@@ -548,7 +557,7 @@ export function createExtras(WL, handlers) {
   byId('challengesClose').addEventListener('click', function () { challengeWindow.hidden = true; });
   const seedBox = byId('seed'), today = new Date();
   seedBox.value = String(today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate());   // today's date: everyone who keeps it plays the same fight
-  seedBox.addEventListener('keydown', function (e) { if (e.key === 'Enter') byId('seedStart').click(); e.stopPropagation(); });
+  seedBox.addEventListener('keydown', function (e) { if (e.key === 'Enter') byId('seedStart').click(); if (e.key !== 'Escape') e.stopPropagation(); });   // Escape closes the window (js/main.js)
   function seedNumber(text) {
     const t = String(text).trim();
     if (/^\d{1,9}$/.test(t)) return Number(t);
@@ -725,12 +734,13 @@ export function createExtras(WL, handlers) {
       return fresh.map(function (r) { return r.name; });
     },
     show: show,
-    // A challenge named in a share link ('drill:opener', 'encounter:fireDance', 'seed:word'): start it. False when
-    // there is no such challenge.
+    // A challenge named in a share link ('drill:opener', 'encounter:fireDance', 'seed:word', 'daily:2026-12-22',
+    // 'lesson:...', 'boss:onyxia'): start it. False when there is no such challenge (a boss: only those in the list).
     play: function (spec) {
       const cut = String(spec).indexOf(':'), kind = String(spec).slice(0, cut), id = String(spec).slice(cut + 1);
       const found = kind === 'seed' ? (id ? seeded(id.slice(0, 24)) : null)
         : kind === 'daily' ? (/^\d{4}-\d{2}-\d{2}$/.test(id) ? dailyFor(id) : null)
+        : kind === 'boss' ? (BOSSES.some(function (b) { return b.id === id; }) ? bossChallenge(id) : null)
         : kind === 'lesson' ? lessonsFor(WL, character.build).filter(function (l) { return l.id === id; }).map(asLesson)[0]
         : (kind === 'drill' ? DRILLS : kind === 'encounter' ? ENCOUNTERS : []).filter(function (d) { return d.id === id; }).map(asChallenge)[0];
       if (!found) return false;
@@ -738,8 +748,6 @@ export function createExtras(WL, handlers) {
       handlers.onChallenge(found);
       return true;
     },
-    sheetOpen: function () { return !sheet.hidden || !challengeWindow.hidden || !lessonWindow.hidden || !progressWindow.hidden || !historyWindow.hidden; },
-    closeSheet: function () { sheet.hidden = true; challengeWindow.hidden = true; lessonWindow.hidden = true; progressWindow.hidden = true; historyWindow.hidden = true; },
     // Lessons, for main.js and the review's buttons.
     startLesson: function (ch) { handlers.onChallenge(ch); },
     openLessons: function () { fillLessons(); lessonWindow.hidden = false; },

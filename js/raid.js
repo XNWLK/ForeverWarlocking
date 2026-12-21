@@ -120,7 +120,7 @@ export function createRaid(scene, h, def) {
     animate(dt, time);
     const banner = S.banner && t < S.banner.until ? { text: S.banner.text, soon: false, emote: S.banner.emote } : null;
     if (S.banner && t >= S.banner.until) S.banner = null;
-    return { banner: banner, shake: S.shake, feared: R.feared() };
+    return { banner: banner, shake: S.over ? 0 : S.shake, feared: R.feared() };
   }
   function animate(dt, time) {
     for (let i = 1; i <= COUNT; i++) if (bodies[i] && bodies[i].root.visible) bodies[i].update(dt, time);

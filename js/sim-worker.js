@@ -9,6 +9,11 @@
 //   that fights for exactly that long would skip what no longer pays, Bane of Doom for one, and be ahead for it.)
 // With several dummies the sim keeps its DoTs on all of them. Besides the DPS it reports what the review compares:
 // casts and damage per spell, how long each DoT was up, time without a cast, Life Taps.
+//
+// Every change on the page asks afresh (one job, plus one per spell you could precast, all with the same id), so jobs
+// go out of date while they wait or run. A worker hears nothing new while it calculates: a job is therefore done in
+// steps with a short breath between them. A job with a newer id clears the queue, and the one that is running stops at
+// its next breath. (Starting the worker again instead would load and compile the whole sim each time.)
 self.window = self;
 
 // The page starts this file with its version in the address (?v=...); the same goes on every file fetched here, so
@@ -20,8 +25,32 @@ request.send();
 var files = JSON.parse(request.responseText).files.filter(function (f) { return !/icons|tooltips/.test(f); });
 importScripts.apply(null, files.map(function (f) { return '../vendor/warlock-sim/' + f + version; }));
 
+var waiting = [], latest = null, working = null;            // jobs still to do, the id asked for last, the job being worked on: { id, steps }
+var STEP = 20;                                             // milliseconds of work between two breaths
+var breath = new MessageChannel();                         // not setTimeout: that waits at least 4 ms each time
+breath.port1.onmessage = work;
 self.onmessage = function (e) {
-  var job = e.data, WL = self.WL, cfg = job.config, result = null, seconds;
+  if (e.data.id !== latest) { latest = e.data.id; waiting = []; }   // the page only counts up: everything older is out of date
+  waiting.push(e.data);
+  if (!working) begin();
+};
+function begin() {
+  var job = waiting.shift();
+  working = job ? { id: job.id, steps: play(job) } : null;
+  if (working) breath.port2.postMessage(0);
+}
+function work() {
+  if (working.id !== latest) { begin(); return; }
+  var until = performance.now() + STEP, done = false;
+  try {
+    while (!done && performance.now() < until) done = working.steps.next().done;
+  } catch (err) { begin(); throw err; }                    // the page hears of it (onerror); the jobs after this one go on
+  if (done) begin(); else breath.port2.postMessage(0);
+}
+
+// One job from start to answer; every yield is a place where it may breathe (or be dropped).
+function* play(job) {
+  var WL = self.WL, cfg = job.config, result = null, seconds;
   cfg.fight.durationVarPct = 0;
   cfg.fight.durationVarSec = 0;                            // sim v237: the length varies by seconds by default (±5 s); here it is exact
   cfg.fight.targets = job.targets || 1;
@@ -36,11 +65,13 @@ self.onmessage = function (e) {
     seconds = job.health / 600;
     for (var round = 0; round < 5; round++) {
       result = run();
+      yield;
       var next = job.health / result.dps, settled = Math.abs(next - seconds) / seconds < 0.01;
       seconds = next;
       if (settled) break;
     }
   }
+  yield;
   // The race and the review's graph: how much damage the sim has done by each second, averaged over a number of
   // its fights (each with other dice).
   // The review's timeline also shows what the sim cast in the first of those fights (job.seed: a seeded fight plays
@@ -54,6 +85,7 @@ self.onmessage = function (e) {
     cfg.fight.duration = seconds;
     if (cut) part = { dmg: 0, rows: {}, up: {}, idle: 0, taps: 0, tapMana: 0, movingTaps: 0, end: 0, min: 0 };
     for (var n = 0; n < RUNS; n++) {
+      yield;
       var one = WL.simulateOnce(job.build, job.race, cfg, { seed: n === 0 && job.seed != null ? job.seed : 1000 + n * 7919, log: true });
       (one.log || []).forEach(function (line) { if (line.dmg > 0) sums[Math.min(count, Math.floor(line.t) + 1)] += line.dmg; });
       taps += one.lifeTaps || 0; tapMana += one.manaFromTaps || 0; endMana += one.endMana || 0; lowMana += isFinite(one.minMana) ? one.minMana : 0; movingTaps += one.movingTaps || 0;
@@ -105,6 +137,7 @@ self.onmessage = function (e) {
   try {
     var best = -1, bestDps = -1;
     for (var f = 0; f < result.iterations; f++) {
+      yield;
       var fp = WL.fightParams(cfg, f);
       var dps = WL.simulateOnce(job.build, job.race, cfg, { stats: result.stats, table: result.table, seed: fp.seed, duration: fp.duration, log: false }).dps;
       if (dps > bestDps) { bestDps = dps; best = f; }

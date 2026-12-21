@@ -22,11 +22,41 @@ const DEFAULTS = {
   gearPreset: 'p1Bis'                  // the gear every build wears: 'p1Bis' (Phase 1 BiS, the default) | 'preBis' (Realistic Pre-BiS) | 'maxBis' (Max Pre-BiS); an imported code with gear of its own wins
 };
 
-let saved = {};
-try {
-  saved = JSON.parse(window.localStorage.getItem(STORE_KEY)) || {};
-} catch (e) {
-  saved = {};
+// The page may be open in two tabs at once, and both keep their things in the same place. So a tab never writes
+// everything it remembers over what the other one kept: it reads what is there now and puts in only what it changed.
+// - What you collected or set up piece by piece (KEPT: bests, grades, lessons, bars ...) is put together entry by entry,
+//   and a tab hears of the other one's as soon as they are kept. The number: how many levels of names it has
+//   ({ days: { day: ... } } is 2), 0 = one value, taken as it is.
+// - Choices (build, race, the fight, codes, latency ...) stay each tab's own until it is loaded again: the fight that is
+//   running is named after them. In the browser the last one chosen counts.
+const KEPT = { bests: 1, drills: 1, bosses: 1, daily: 2, lessons: 2, bars: 1, homes: 1, robesSeen: 0, rewardsSeen: 0 };
+const has = function (map, key) { return Object.prototype.hasOwnProperty.call(map, key); };
+function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function parse(text) { try { const v = JSON.parse(text); return isMap(v) ? v : {}; } catch (e) { return {}; } }
+// What is kept under a name right now (null: nothing). Undefined when this browser does not let the page look.
+function onDisk(name) { try { return window.localStorage.getItem(name); } catch (e) { return undefined; } }
+
+const first = onDisk(STORE_KEY);
+let saved = parse(first);
+let base = parse(first);                                   // what was there when this tab last looked: tells its own changes from the other tab's
+const unwritten = {};                                      // changed here, but the browser refused to keep it (yet)
+
+// Mine and theirs, both grown out of `was`: an entry I did not touch is theirs, one I changed (or took out) is mine.
+function merge(was, mine, theirs, levels) {
+  if (!levels || !isMap(mine) || !isMap(theirs)) return mine;
+  const old = isMap(was) ? was : {}, out = Object.assign({}, theirs);
+  Object.keys(Object.assign({}, old, mine)).forEach(function (k) {
+    if (JSON.stringify(mine[k]) === JSON.stringify(old[k])) return;
+    if (has(mine, k)) out[k] = merge(old[k], mine[k], theirs[k], levels - 1); else delete out[k];
+  });
+  return out;
+}
+// Takes over what another tab kept (not what this one changed and could not write).
+function takeOver(all) {
+  Object.keys(KEPT).forEach(function (k) {
+    if (unwritten[k]) return;
+    if (has(all, k)) saved[k] = all[k]; else delete saved[k];
+  });
 }
 
 export function getSetting(key) {
@@ -35,24 +65,46 @@ export function getSetting(key) {
 
 export function setSetting(key, value) {
   saved[key] = value;
+  unwritten[key] = true;
+  const text = onDisk(STORE_KEY);
+  if (text === undefined) return;                          // no storage here: the choice lasts until the page is closed
+  const all = parse(text);
+  Object.keys(unwritten).forEach(function (k) { all[k] = saved[k] = merge(base[k], saved[k], all[k], KEPT[k]); });
+  takeOver(all);
+  const now = JSON.stringify(all);
   try {
-    window.localStorage.setItem(STORE_KEY, JSON.stringify(saved));
+    window.localStorage.setItem(STORE_KEY, now);
   } catch (e) {
-    // Private windows may refuse storage; the choice then lasts until the page is closed.
+    return;                                                // private windows may refuse, or it is full: tried again with the next change
   }
+  base = parse(now);
+  Object.keys(unwritten).forEach(function (k) { delete unwritten[k]; });
 }
+
+// The other tab kept something (the browser tells every tab but the one that wrote; key null = all was cleared).
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', function (e) {
+  if (e.key !== null && e.key !== STORE_KEY) return;
+  const text = onDisk(STORE_KEY);
+  if (text === undefined) return;
+  takeOver(parse(text));
+  // Only for these: the base of something still unwritten here stays what it was.
+  const all = parse(text);
+  Object.keys(KEPT).forEach(function (k) { if (!unwritten[k]) base[k] = all[k]; });
+});
 
 // Things that grow get a store of their own, so the settings stay small: 'history' (your last results per fight) and
 // 'curves' (the damage curve of your best per fight). Each is one object kept under its own name.
-const stores = {};
+// It is read again whenever another tab has written it since. So: get it, change it and save it in one go, and do not
+// hold on to the object for later.
+const stores = {}, storeTexts = {};
 export function getStore(name) {
-  if (!stores[name]) {
-    try { stores[name] = JSON.parse(window.localStorage.getItem(STORE_KEY.replace('settings', name))) || {}; } catch (e) { stores[name] = {}; }
-  }
+  const text = onDisk(STORE_KEY.replace('settings', name));
+  if (!stores[name] || (text !== undefined && text !== storeTexts[name])) { stores[name] = parse(text); storeTexts[name] = text; }
   return stores[name];
 }
 export function saveStore(name) {
-  try { window.localStorage.setItem(STORE_KEY.replace('settings', name), JSON.stringify(stores[name] || {})); } catch (e) { /* as above */ }
+  const text = JSON.stringify(stores[name] || {});
+  try { window.localStorage.setItem(STORE_KEY.replace('settings', name), text); storeTexts[name] = text; } catch (e) { /* as above: this tab goes on with its own */ }
 }
 
 export const DUMMY_HEALTH_MIN = 100;

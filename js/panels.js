@@ -97,7 +97,7 @@ export function createPanels(handlers) {
     // A drill or seeded fight: its grade, and a line to pass on.
     if (d.challenge) {
       const c = d.challenge, line = el('div', null, 'challenge-line');
-      if (c.waiting) line.appendChild(el('span', c.name + ': the ' + (c.lesson ? 'result' : 'grade') + ' comes when the fight is over and the sim has its numbers.'));
+      if (c.waiting) line.appendChild(el('span', c.name + (d.stored ? ': no ' + (c.lesson ? 'result' : 'grade') + ', the sim\'s numbers were not in yet when this fight was kept.' : ': the ' + (c.lesson ? 'result' : 'grade') + ' comes when the fight is over and the sim has its numbers.')));
       else if (c.lesson) {
         // A lesson: passed or not, what each check came to, and where to go from here.
         line.classList.add('lesson-line');
@@ -142,7 +142,7 @@ export function createPanels(handlers) {
     head.appendChild(el('b', whole(dps) + ' DPS'));
     head.appendChild(document.createTextNode(' in ' + d.seconds.toFixed(1) + ' s'));
     if (sim) head.appendChild(document.createTextNode('  ·  the sim: ' + whole(sim.dps) + ' DPS  ·  you reached ' + Math.round(100 * dps / sim.dps) + '%'));
-    else head.appendChild(document.createTextNode('  ·  the sim\'s numbers are still being worked out'));
+    else head.appendChild(document.createTextNode(d.stored ? '  ·  kept without the sim\'s numbers' : '  ·  the sim\'s numbers are still being worked out'));
     body.appendChild(head);
     // The result as a picture to pass on, once the fight is over.
     if (d.over && d.picture) {
@@ -364,7 +364,7 @@ export function createPanels(handlers) {
     // How long each DoT and debuff was on each dummy.
     const upRows = [];
     for (let i = 1; i <= d.targets; i++) {
-      const names = {};
+      const names = {}, stood = k.alive && k.alive[i] > 0 ? Math.min(d.seconds, k.alive[i]) : d.seconds;   // a dummy that fell early: of the time it stood
       Object.keys(k.uptime).forEach(function (id) { if (id.indexOf(i + ':') === 0) names[id.slice(String(i).length + 1)] = true; });
       if (sim) Object.keys(sim.uptime).forEach(function (id) {
         const m = i === 1 ? /^(?:dot:(.+)|(coe|coex|isb|brand))$/.exec(id) : new RegExp('^(?:dot' + i + ':(.+)|deb' + i + ':(coe|coex|isb|brand))$').exec(id);   // sim v248: not its daze / stun
@@ -372,7 +372,7 @@ export function createPanels(handlers) {
       });
       Object.keys(names).forEach(function (name) {
         const simKey = i === 1 ? (AURA_NAMES[name] ? name : 'dot:' + name) : (AURA_NAMES[name] ? 'deb' + i + ':' + name : 'dot' + i + ':' + name);
-        const yours = 100 * (k.uptime[i + ':' + name] || 0) / d.seconds, simPct = sim ? sim.uptime[simKey] : null;
+        const yours = 100 * (k.uptime[i + ':' + name] || 0) / stood, simPct = sim ? sim.uptime[simKey] : null;
         upRows.push({
           cells: [(d.spells[name] ? d.spells[name].name : AURA_NAMES[name] || name) + (d.targets > 1 ? ' on ' + d.dummyName(i) : ''), Math.round(yours) + '%', simPct != null ? Math.round(simPct) + '%' : ''],
           mark: simPct != null && yours < simPct - 10 ? 'behind' : ''
