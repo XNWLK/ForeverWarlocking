@@ -17,6 +17,8 @@ $files = @(
   'data/icons.js', 'data/tooltips.js'
 )
 
+# Line endings do not count (a fresh clone of the sim has other ones): such a file is left as it is.
+function Read-Plain([string]$path) { return [IO.File]::ReadAllText($path).Replace("`r`n", "`n") }
 $changed = @(); $added = @()
 foreach ($f in $files) {
   $src = Join-Path $simRoot $f
@@ -25,7 +27,8 @@ foreach ($f in $files) {
   $dir = Split-Path $dst -Parent
   if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
   if (-not (Test-Path $dst)) { $added += $f }
-  elseif ((Get-FileHash $src).Hash -ne (Get-FileHash $dst).Hash) { $changed += $f }
+  elseif ((Read-Plain $src) -cne (Read-Plain $dst)) { $changed += $f }
+  else { continue }
   Copy-Item $src $dst -Force
 }
 
@@ -56,12 +59,17 @@ $manifest = [ordered]@{
   synced = (Get-Date).ToString('yyyy-MM-dd HH:mm')
   files = $files
 }
-$json = $manifest | ConvertTo-Json
-[IO.File]::WriteAllText((Join-Path $dest 'manifest.json'), $json, (New-Object Text.UTF8Encoding $false))
+# The same commit and the same files again: the stamp stays as it is (only its time would change).
+$stamp = Join-Path $dest 'manifest.json'; $same = $false
+if (-not ($added.Count + $changed.Count + $removed.Count) -and (Test-Path $stamp)) {
+  $old = [IO.File]::ReadAllText($stamp) | ConvertFrom-Json
+  $same = $old.commit -eq $commit -and $old.subject -eq $subject -and $old.uncommittedChanges -eq $dirty -and ($old.files -join ' ') -eq ($files -join ' ')
+}
+if (-not $same) { [IO.File]::WriteAllText($stamp, ($manifest | ConvertTo-Json), (New-Object Text.UTF8Encoding $false)) }
 
 Write-Host "Synced $($files.Count) files from sim commit $commit ($subject)"
 if ($dirty) { Write-Host 'NOTE: the sim has uncommitted changes in data/ or engine/ - the copy includes them.' }
 if ($added.Count)   { Write-Host "  new:     $($added -join ', ')" }
 if ($changed.Count) { Write-Host "  changed: $($changed -join ', ')" }
 if ($removed.Count) { Write-Host "  removed: $($removed -join ', ')" }
-if (-not ($added.Count + $changed.Count + $removed.Count)) { Write-Host '  nothing changed.' }
+if (-not ($added.Count + $changed.Count + $removed.Count)) { Write-Host "  nothing changed$(if ($same) { ', manifest.json kept' })." }

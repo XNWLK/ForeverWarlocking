@@ -1,0 +1,19 @@
+#!/bin/sh
+# Forever Warlocking: the git pre-commit hook. Git does not keep .git/hooks in the repository, so this copy is the one to
+# edit; put it in place (again after every change, and in every fresh clone) with, in Git Bash from the project folder:
+#   tr -d '\r' < tools/pre-commit > .git/hooks/pre-commit
+# 1. tools/check-code.js: a file that does not parse, or a name nobody declared, stops the commit.
+# 2. tools/stamp.js: stamps index.html with the version of the files it loads, so the page never runs a mix of old and
+#    new files after an update.
+# Both look at the files on disk, not at what is staged. Without Node the commit goes ahead, with a warning.
+export PATH="$PATH:/c/Program Files/nodejs"
+if command -v node >/dev/null 2>&1; then
+  if ! node tools/check-code.js >&2; then
+    echo "pre-commit: the check above found a problem, nothing was committed" >&2
+    exit 1
+  fi
+  node tools/stamp.js || exit 1
+  git add index.html
+else
+  echo "pre-commit: node not found, the code was not checked and index.html was not stamped" >&2
+fi
