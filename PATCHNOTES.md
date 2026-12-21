@@ -29,6 +29,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   the game from starting.
 - Only one window is open at a time, and the review waits until you close the one you are reading. With a window open, Tab
   goes from button to button, and Escape closes it even while you type.
+- Item effects, cooldown timelines and cheat mode of an imported code that the game does not play are switched off for you
+  and for the sim average, and listed.
 - Links to the page show a picture and a short description when posted in a chat.
 - If your browser has 3D graphics switched off, the page says so and what to try. Copy buttons no longer get stuck on
   "Copied", and long sessions use less graphics memory.

@@ -248,7 +248,7 @@ const MAX_EXTRA = ['rumseyRumBlackLabel', 'cerebralCortex'];
 // mana potions and runes are used by themselves at the sim's moments (js/combat.js). Explosives, Power Infusion, Mana
 // Tide and Innervate are not playable here, so they are switched off - for you and for the sim average.
 function buildConfig() {
-  const cfg = WL.pageDefaultConfig(), base = clone(cfg.fight);
+  const cfg = WL.pageDefaultConfig(), base = clone(cfg.fight), usual = clone(cfg.options);
   leftOut = []; codePrecast = '';
   const code = getSetting('settingsCode');
   if (code) {
@@ -267,7 +267,18 @@ function buildConfig() {
   // (gearMode null after WL.applySettings: the sim's Custom gear) keeps it, and the choice is not in use.
   // Sim v252: its page default is 'p1Bis' (Phase 1 BiS) - a list mode too, not Custom gear; here it gives way to the choice.
   gearCustom = !(cfg.gearMode === 'preBis' || cfg.gearMode === 'maxBis' || cfg.gearMode === 'p1Bis');
-  if (!gearCustom) cfg.gearMode = gearPreset();
+  if (!gearCustom) cfg.gearMode = gearPreset(); else leaveOutEffects(cfg);
+  // The sim's own cooldown timeline (a list of seconds at which the sim uses each cooldown) and its cheat mode (spells that
+  // always hit or crit) are not played here: the potion and the trinkets go by the usual rule, the dice are the usual dice.
+  if (cfg.options.activesPolicy === 'custom') {
+    cfg.options.activesPolicy = usual.activesPolicy; cfg.options.activesTimeline = usual.activesTimeline;
+    leftOut.push('Custom cooldown timeline (cooldowns follow the usual rule)');
+  }
+  const cheat = cfg.options.cheat || {};
+  if ([cheat.hit, cheat.crit].some(function (on) { return Object.keys(on || {}).some(function (k) { return on[k]; }); })) {
+    cfg.options.cheat = usual.cheat;
+    leftOut.push('Cheat mode (spells that always hit or crit)');
+  }
   // Max Pre-BiS also brings the best Rumsey Rum and Cerebral Cortex Compound (Xn, 2026-12-03: "yes" to having the sim's
   // Max preset rum and Cortex on the game's Max button too; the sim's v238 added them to its Max buffs). Only without a
   // settings code: a code's own consumables are kept as they are. The sim average gets the same (a copy of this config).
@@ -312,6 +323,49 @@ function buildConfig() {
   cfg.fight.tankHitEvery = fight.tankHitEvery > 0 ? fight.tankHitEvery : 3;
   cfg.fight.soulHarvestEvery = fight.soulHarvestEvery > 0 ? fight.soulHarvestEvery : 0;
   return cfg;
+}
+// An imported code can wear items whose effect only the sim's engine knows (js/combat.js plays what the three gear lists
+// hold, and a few more). Such an effect is switched off, for you and for the sim average, and listed; the item's plain
+// stats are part of the character's numbers (cfg.gear) and stay. The engine finds effects by what is worn
+// (cfg.gearBuilder), so:
+// - a use: that slot's "use this trinket" setting is 'never';
+// - a proc or a set bonus: the item loses its number (`worn` keeps it for the gear list on the character sheet);
+// - a weapon enchant's proc: the enchant is taken off.
+// Effects that do nothing in this fight anyway (against another kind of enemy, a summon that is off) are not named.
+// Keep in step with js/combat.js: TRK (the kinds of use), PRC (trinket procs), REV (enchants), and no set procs at all.
+const PLAYED_USES = { crit: 1, hit: 1, dmgOver: 1, melee: 1 };
+function leaveOutEffects(cfg) {
+  const gb = cfg.gearBuilder;
+  if (!gb || !gb.on || !gb.slots) return;
+  const use = cfg.options.trinketUse || (cfg.options.trinketUse = {});
+  const wornIn = function (slot) { const e = gb.slots[slot], id = e && (e.id != null ? e.id : e.custom && e.custom.id); return id == null ? null : +id; };
+  const plain = function (slot, name) {
+    const own = gb.slots[slot].custom;
+    gb.slots[slot] = { worn: wornIn(slot), custom: own || name ? { name: (own && own.name) || name, stats: (own && own.stats) || {}, quality: own && own.quality } : null };
+  };
+  WL.equippedTrinkets(cfg).forEach(function (x) {
+    const u = x.fx.use, p = x.fx.proc;
+    if (u && !PLAYED_USES[u.kind] && use[x.slot] !== 'never' && WL.fxOn(cfg, u) && !WL.itemSummonOff(cfg, u)) {
+      use[x.slot] = 'never';
+      leftOut.push(x.fx.name + ' (its use)');
+    }
+    if (p && WL.TRINKET_FX[x.id] && !(p.kind === 'dmg' && !p.onDamage && !p.onManaCast) && WL.fxOn(cfg, p)) {
+      plain(x.slot, x.fx.name);
+      leftOut.push(x.fx.name + ' (its proc)');
+    }
+  });
+  WL.equippedSetFx(cfg).forEach(function (x) {
+    const m = /^set(\d+)_(\d+)$/.exec(x.slot), pieces = WL.SET_FX[m[1]].pieces;
+    const on = function () { return WL.equippedSetFx(cfg).some(function (y) { return y.slot === x.slot; }); };
+    // As many pieces as it takes; no set of the sim has such a bonus next to one that is played.
+    Object.keys(gb.slots).forEach(function (slot) { if (pieces.indexOf(wornIn(slot)) >= 0 && on()) plain(slot, ''); });
+    leftOut.push(x.fx.name + ' (the bonus for ' + m[2] + ' pieces)');
+  });
+  WL.equippedEnchantFx(cfg).forEach(function (x) {
+    if (x.fx.proc.kind === 'crit' || !WL.fxOn(cfg, x.fx.proc)) return;
+    delete gb.enchants[x.slot];
+    leftOut.push(x.fx.name + ' (weapon enchant)');
+  });
 }
 // The gear choice as it is kept ('preBis' and 'maxBis' as stored; anything else, as before any choice was made, is
 // Phase 1 BiS, the default since the sim's v252), and its name.
