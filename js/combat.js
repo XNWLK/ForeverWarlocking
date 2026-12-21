@@ -579,7 +579,7 @@ export function createCombat(opts) {
     if (s.ramp) amount *= s.ramp[i];
     amount *= vulnMult(s.school, ti, true, key);
     const rvc = chan && REV ? revTick() : 0;             // sim v214 (its round 250): a channel tick takes Revelation (crits) and spends it
-    const crit = R.crit() * 100 < e.critPct + rvc + trCrit(key, ti);
+    const crit = R.crit() * 100 < e.critPct + rvc + trCrit(key, ti) + lowCrit(ti);
     if (crit) amount *= e.critMult;
     deal(key, amount, crit, true, ti, extra ? { extra: true } : null);
     if (S.over) return;
@@ -603,7 +603,7 @@ export function createCombat(opts) {
       if (R.hit() * 100 >= binHit(key, ti, hitNow())) { r.misses++; emit({ type: 'miss', key: key, target: ti, tick: true }); continue; }
       let amount = (s.tickBase + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(key, true, ti);
       amount *= vulnMult(s.school, ti, false, key);   // area ticks roll as hits (Rain of Fire: no Pierce bonus, a tenth of the share)
-      const crit = R.crit() * 100 < e.critPct + rvc + trCrit(key, ti);
+      const crit = R.crit() * 100 < e.critPct + rvc + trCrit(key, ti) + lowCrit(ti);
       if (first === null) first = crit;
       if (crit) amount *= e.critMult;
       deal(key, amount, crit, true, ti);
@@ -649,7 +649,7 @@ export function createCombat(opts) {
     amount *= vulnMult(s.school, ti, false, key);
     // Revelation (sim v209, its round 243; any target): taken at the cast, it adds its crit here; a hit that took
     // none and does not crit may give it.
-    const crit = R.crit() * 100 < e.critPct + (rev ? REV.fx.proc.pct : 0) + trCrit(key, ti);
+    const crit = R.crit() * 100 < e.critPct + (rev ? REV.fx.proc.pct : 0) + trCrit(key, ti) + lowCrit(ti);
     if (REV && !rev) revRoll(crit);
     if (crit) amount *= e.critMult;
     deal(key, amount, crit, false, ti);
@@ -1276,6 +1276,11 @@ export function createCombat(opts) {
   function trUp(x) { return trUntil[x.slot] > S.t + EPS; }
   // Sim v207: × the boss type (vs); a target debuff (u.target) counts on your target only, not on extra targets.
   function trCrit(k, ti) { let c = 0; const s = SPELLS[k]; TRK.forEach(function (x) { const u = x.fx.use; if (u.kind === 'crit' && trUp(x) && (!u.tree || (s && s.tree === u.tree)) && !(u.target && ti > 1)) c += u.pct * WL.fxMult(cfg, u); }); return c; }
+  // Sim v283 (its round 377): crit that only counts against a target below a share of its health (Blackthorne Boots: +6%
+  // below 25%). Your spells' and item hits' crit, not your demon's. The engine follows its boss's health line for every
+  // target; here each target has its own health. LC = null without such an item.
+  const LC = stats.lowCrit && stats.lowCrit.length ? stats.lowCrit : null;
+  function lowCrit(ti) { return LC ? LC.reduce(function (c, x) { return c + (T[ti].hpPct < x.belowPct ? x.pct : 0); }, 0) : 0; }
   function trCritDone() { TRK.forEach(function (x) { if (x.fx.use.endsOnCrit && trUp(x)) trUntil[x.slot] = -1; }); }
   // Sim (Max Pre-BiS, 2026-11-24), the engine's trHitPct / hitNow: a 'hit' trinket while up adds its pct to your uncapped
   // spell hit, up to the cap. Your hit rolls (land, area ticks, a channel's start) read it; your demon's do not.
@@ -1305,7 +1310,7 @@ export function createCombat(opts) {
       if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
     }
     if (debuff(ti, 'coe') && COE_SCHOOLS[school]) amt *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
-    const crit = R.crit() * 100 < stats.critPct;
+    const crit = R.crit() * 100 < stats.critPct + lowCrit(ti);
     if (crit) amt *= cb.critMultiplier;
     deal(key, amt, crit, false, ti, look);
   }
@@ -1357,7 +1362,7 @@ export function createCombat(opts) {
       r.landed++;
       let amt = (p.min + (p.max - p.min) * R.proc()) * WL.fxMult(cfg, p);
       if (debuff(ti, 'coe') && COE_SCHOOLS[school]) amt *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
-      const crit = R.crit() * 100 < stats.critPct;
+      const crit = R.crit() * 100 < stats.critPct + lowCrit(ti);
       if (crit) amt *= cb.critMultiplier;
       if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only (after the dice)
       deal(key, amt, crit, false, ti, look);
@@ -2070,7 +2075,7 @@ export function createCombat(opts) {
       const pr = resProf(school, gt(ti), periodic, sk);
       return pr.landP * pr.flat * pr.dist.reduce(function (a, d) { return a + d.p * (1 + d.pct / 100); }, 0);
     }
-    function expCrit(critPct, critMult) { return 1 + Math.max(0, Math.min(100, critPct)) / 100 * (critMult - 1); }
+    function expCrit(critPct, critMult, ti) { return 1 + Math.max(0, Math.min(100, critPct + lowCrit(gt(ti)))) / 100 * (critMult - 1); }
     function hitChance(k, ti) { const h = Math.min(100, stats.hitPct); return (k ? binHit(k, gt(ti), h) : h) / 100; }   // k, ti: sim v268, a binary spell's Spell Pierce hit
     function occupies(k) { return SPELLS[k].kind === 'channel' ? SPELLS[k].duration : Math.max(castTime(k), gcd()); }
     // nf (sim v238): true / false = the Shadow Bolt at the build's Nightfall rank / its own rank; not given = the one a cast
@@ -2082,7 +2087,7 @@ export function createCombat(opts) {
       if (s.aoe) {
         let sum = 0;
         for (let tj = 1; tj <= standing.length; tj++) sum += e.ticks * (s.tickBase + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(k, true, gt(tj)) * expVuln(s.school, tj, false, k);
-        return hitChance(k, 0) * sum * expCrit(e.critPct, e.critMult);
+        return hitChance(k, 0) * sum * expCrit(e.critPct, e.critMult, 0);
       }
       if (s.kind === 'channel') {
         amt = 0;
@@ -2092,7 +2097,7 @@ export function createCombat(opts) {
         if (k === 'incinerate' && !noImmolate && dotLeft('immolate', boss) > 0) amt *= 1 + s.immolateBonusPct / 100;
         if ((isSB(k) || k === 'searingPain') && tv('decimation')) amt *= addOp0(k, tv('decimation', 'dmgPct'));   // at any health (sim v230)
       }
-      return hitChance(k, ti) * amt * expVuln(s.school, ti, s.kind === 'channel', k) * expCrit(e.critPct, e.critMult);
+      return hitChance(k, ti) * amt * expVuln(s.school, ti, s.kind === 'channel', k) * expCrit(e.critPct, e.critMult, ti);
     }
     const NOT_ALT = { bane: 1, baneOfAgony: 1, corruption: 1, siphonLife: 1, immolate: 1, multiDot: 1, curseOfElements: 1, curseOfExhaustion: 1, healthFunnel: 1, lifeTapPet: 1, lifeTapBelow: 1, lifeTapNeed: 1,
                       swapToImp: 1, swapToSuccubus: 1, shadowBoltSpread: 1, isbUpkeep: 1, deathCoilFinisher: 1 };
@@ -2115,7 +2120,7 @@ export function createCombat(opts) {
       let value = 0;
       const amp = key === 'baneOfAgony' && tv('amplifyCurse') && (S.ampUp || buff('amplifyCurse') || (!AMP_BTN && ready('amplifyCurse')));
       const castMult = amp ? 1 + tv('amplifyCurse', 'boaPct') / 100 : 1;
-      const tickAmt = (s.tickBase + s.tickCoef * spNow(e)) * castMult * e.periodicMult * liveMult(key, true, gt(ti)) * expVuln(s.school, ti, true, key) * expCrit(e.critPct, e.critMult);
+      const tickAmt = (s.tickBase + s.tickCoef * spNow(e)) * castMult * e.periodicMult * liveMult(key, true, gt(ti)) * expVuln(s.school, ti, true, key) * expCrit(e.critPct, e.critMult, ti);
       // Wrack as the filler: the DoT's ticks come faster by Wrack's share of the fight so far (80% in the first 20 s).
       const wf = f === 'wrack' && ti <= 1 && tv('wrack') && SPELLS.wrack.dotSpeedSpells.indexOf(key) >= 0;
       const times = [];

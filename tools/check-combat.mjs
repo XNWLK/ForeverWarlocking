@@ -19,7 +19,8 @@
 // Energies' heals, Health Funnel, its death and the summon after it, Fel Domination), Soul Harvesting adds and Curse of
 // Exhaustion have scenes of their own; the builds get the talents and priority lines they need (scene.talents / scene.add).
 //
-// Run: node tools/check-combat.mjs
+// Run: node tools/check-combat.mjs [plain | page | max | p1]   (a base name: only that starting point, so the four can run
+// at the same time; without one all four, one after the other)
 import { createRequire } from 'node:module';
 import { createCombat } from '../js/combat.js';
 
@@ -28,6 +29,9 @@ const WL = require('./load-sim.js').load();
 
 const DURATION = 120;
 function bookGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: { mainHand: { id: 22383 }, offHand: { id: 13353 } }, enchants: {}, manual: {} }; }
+// Own gear, not a list: Blackthorne Boots (+6% crit below 25% health, sim v283) with Soulrip Staff and Prism of Duality, whose
+// hits take that crit too.
+function bootsGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: { feet: { id: 278501 }, mainHand: { id: 278229 }, trinket1: { id: 278304 } }, enchants: {}, manual: {} }; }
 const SCENES = [
   { name: '1 target', targets: 1, seeds: [1, 2, 3] },
   { name: '2 targets', targets: 2, seeds: [4] },
@@ -84,6 +88,9 @@ const SCENES = [
   // (own gear, not a list): with item pets on it swings, with them off it must not.
   { name: 'Book of the Dead, item pets on', targets: 1, seeds: [34], bases: ['plain'], setup: cfg => { bookGear(cfg); cfg.itemSummons = true; } },
   { name: 'Book of the Dead, item pets off', targets: 1, seeds: [35], bases: ['plain'], setup: cfg => { bookGear(cfg); cfg.itemSummons = false; } },
+  // Sim v283: crit below a share of the target's health (Blackthorne Boots); no list wears them, an imported code can.
+  { name: 'Blackthorne Boots', targets: 1, seeds: [37], bases: ['plain'], setup: bootsGear },
+  { name: 'Blackthorne Boots, 2 targets, Hellfire', targets: 2, seeds: [38], filler: 'hellfire', bases: ['plain'], setup: bootsGear },
   // Sim v268: the world buff (off by default) - 15% cast speed as a factor of its own, also your demon's casts and swings
   // (with a Troll's Berserking on top), +300 health, 10 MP5.
   { name: 'world buff (15% speed)', targets: 1, seeds: [36], bases: ['plain', 'p1'],
@@ -137,7 +144,10 @@ const BASES = [{ name: 'plain', make: () => JSON.parse(JSON.stringify(WL.DEFAULT
                { name: 'page', make: () => { const c = WL.pageDefaultConfig(); c.gearMode = 'preBis'; return c; } },
                { name: 'max', make: () => { const c = WL.pageDefaultConfig(); c.gearMode = 'maxBis'; return c; } },
                { name: 'p1', make: () => { const c = WL.pageDefaultConfig(); c.gearMode = 'p1Bis'; return c; } }];
+const only = process.argv[2];
+if (only && !BASES.some(b => b.name === only)) { console.log('FAIL: no base called ' + only); process.exit(1); }
 for (const base of BASES) {
+  if (only && base.name !== only) continue;
 for (const scene of SCENES) {
   if (scene.bases && scene.bases.indexOf(base.name) < 0) continue;
   for (const ready of WL.BUILDS) {
