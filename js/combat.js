@@ -1155,6 +1155,7 @@ export function createCombat(opts) {
       } else if (table[key] && table[key].cd) delete S.cds[key];   // nothing was cast: no cooldown, no cost
       if (S.cast.precast && S.precastKey === key) { S.precastKey = null; emit({ type: 'precast', key: null }); }   // it never landed
       S.cast = null;
+      S.gcdReady = Math.min(S.gcdReady, S.t);              // a cast bar that stops takes its global cooldown with it, as in the game
       S.mana = Math.min(S.mana, stats.maxMana);
       emit({ type: 'interrupt', key: key, reason: reason });
     } else if (S.channel) {

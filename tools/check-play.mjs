@@ -393,6 +393,14 @@ attempt('demon', () => {
   c.update(end + 15, STILL); c.reset(7);
   check(c.pet && !c.petDown && c.stats.sp + '/' + c.table.shadowBolt.directDmg === before, 'a reset does not bring the demon back');
 });
+attempt('stopped cast', () => {
+  const c = fresh(demo, 'human');
+  c.press('shadowBolt', STILL);
+  c.update(0.2, RUN);
+  check(c.readyAt() <= 0.2 + 1e-9 && c.press('curseOfElements', RUN).ok, 'a stopped cast bar must take its global cooldown with it');
+  c.update(0.4, STILL);
+  check(c.press('corruption', STILL).reason === 'busy', 'an instant has no global cooldown');
+});
 
 // ---------- 4. codes, links, lessons ----------
 part('codes, links, lessons');
