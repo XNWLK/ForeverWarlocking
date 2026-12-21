@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "a64ffec",
-    "subject":  "v285: Premier PvP gear is Phase 1; War Staff in the Max Pre-BiS lists; PvP sets\u0027 Immolate bonus",
+    "commit":  "c22ea92",
+    "subject":  "v286: Premier cloaks and insignias are Phase 1",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-21 21:03",
+    "synced":  "2026-12-21 21:22",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
