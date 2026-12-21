@@ -5,6 +5,10 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-21
+- The Moonkin aura in your buffs is now called "Moonkin / Feral aura", as in the sim: either Druid brings it, and the two
+  don't stack. It still gives 3% crit.
+
 ### 2026-12-18
 - Life Tap costs 424 health plus your Spirit, as in the game data (it was a flat 424). Improved Life Tap still raises only
   the mana. Its tooltip shows your real cost again, and the tooltip no longer fails to open.

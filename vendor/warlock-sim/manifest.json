@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "b7529fa",
-    "subject":  "v282: Sim bar and gear builder looks (mockups 2 and 4)",
+    "commit":  "341058d",
+    "subject":  "v283: Time of day setting; five item effects added or fixed",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-20 16:05",
+    "synced":  "2026-12-21 16:20",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
