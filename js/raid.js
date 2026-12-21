@@ -66,7 +66,7 @@ export function createRaid(scene, h, def) {
     // You are hurt; the raid's healers give it back a few seconds later.
     hurt: function (amount, what) {
       if (combat.state.over || combat.state.fightStart === null) return 0;
-      h.log(what + ' hits you for ' + amount.toLocaleString('en-US') + '.', 'miss');   // before the death it may cause
+      h.log(what + ' hits you for ' + combat.taken(amount).toLocaleString('en-US') + '.', 'miss');   // before the death it may cause
       const got = combat.injure(amount, what);
       if (got > 0) S.heals.push({ at: S.lastT + rand(HEAL[0], HEAL[1]), amount: got });
       const hit = S.hits[what] || (S.hits[what] = { n: 0, total: 0 });

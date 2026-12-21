@@ -12,7 +12,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 - A spell you press just before you are free goes to the target you had when you pressed it, also when you have switched
   target since. The same with the Latency setting, and a late press never lands in the next fight after a Reset.
 - Stopping a cast bar (moving, jumping, Escape) also stops its global cooldown, so you can press an instant spell at once.
-- Onyxia: the screen no longer keeps shaking when the fight ends during her roar.
+- Onyxia: Molten Skin and Soul Link reduce the damage you take, and your demon takes its share. The raid's healers heal it
+  too. The screen no longer keeps shaking when the fight ends during her roar.
 - The sim's next cast counts the time left from the moment you are free, so it is right more often near the end.
 
 **Review and history**

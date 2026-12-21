@@ -1740,10 +1740,13 @@ export function createCombat(opts) {
   }
 
   // ---------- a boss fight (js/boss.js); nothing else calls these ----------
-  // The boss or one of its adds hurts you. At 0 health you die and the fight is over.
+  // What a hit of that size takes from you: Molten Skin and, while your demon is out, Soul Link make it smaller.
+  function taken(amount) { return Math.round(amount * selfTakenMult()); }
+  // The boss or one of its adds hurts you, and Soul Link passes your demon its share. At 0 health you die and the fight is over.
   function injure(amount, what) {
     if (!BOSS || S.over || S.fightStart === null || !(amount > 0)) return 0;
-    loseHealth(amount);
+    amount = taken(amount);
+    loseHealth(amount); petLink(amount);
     emit({ type: 'injured', amount: amount, what: what || '' });
     if (S.health <= 0) {
       S.health = 0;
@@ -1759,6 +1762,7 @@ export function createCombat(opts) {
   // The raid's healers.
   function heal(amount, what) {
     if (!BOSS || S.over) return 0;
+    if (P && P.hp < P.maxHp && tv('soulLink') > 0) petHeal(amount / selfTakenMult() * tv('soulLink', 'toPetPct') / 100, 'raid');   // its share of the hit too
     const got = gainHealth(amount);
     if (got > 0.5) emit({ type: 'healed', amount: got, what: what || '' });
     return got;
@@ -2280,7 +2284,7 @@ export function createCombat(opts) {
     cancel: function () { if (!S.over) interrupt('cancelled'); queued = null; },
     castTime: castTime, gcd: gcd, cost: effectiveCost, selfTick: selfTick, buff: buff, debuff: debuff, dotLeft: dotLeft, ready: ready,
     alive: alive, havocOn: havocOn, eurekaUp: eurekaUp, executePhase: executePhase,
-    timed: timed, duration: linear, endless: endless, stop: stop, boss: BOSS, injure: injure, heal: heal, raidHurt: raidHurt,
+    timed: timed, duration: linear, endless: endless, stop: stop, boss: BOSS, injure: injure, taken: taken, heal: heal, raidHurt: raidHurt,
     // A boss fight's shield (map null = gone) and curse (1 = gone); nothing else calls these.
     setImmune: function (ti, map) { if (!BOSS) return; IMM = IMM || {}; if (map) IMM[ti] = map; else delete IMM[ti]; },
     setOutMult: function (f) { if (BOSS) OUT_MULT = f; },

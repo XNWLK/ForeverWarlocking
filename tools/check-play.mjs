@@ -413,6 +413,15 @@ attempt('the target of a press', () => {
   c.press('curseOfElements', STILL, 1);
   check(last().key === 'curseOfElements' && last().target === 1 && c.state.target === 2, 'a press meant for another target (Latency) went elsewhere');
 });
+attempt('a boss hits you', () => {
+  const c = fresh(demo, 'human', {}, { endless: false, boss: true, timedDuration: 180 }), link = WL.talentValue(demo, 'soulLink', 'toPetPct') / 100, skin = 1 - WL.talentValue(demo, 'moltenSkin', 'dmgTakenPct') / 100;
+  c.press('curseOfElements', STILL); c.update(0.1, STILL);
+  const you = c.state.health, pet = c.petHealth().hp, lost = c.injure(1000, 'a test');
+  check(Math.abs(lost - 1000 * skin * (1 - link)) <= 0.5 && Math.abs(you - c.state.health - lost) < 1e-6, '1000 damage took ' + lost + ' from you');
+  check(Math.abs(pet - c.petHealth().hp - 1000 * link) <= 1, 'Soul Link gave the demon ' + (pet - c.petHealth().hp) + ' of 1000');
+  c.heal(lost, 'a test');
+  check(Math.abs(c.petHealth().hp - pet) <= 1, 'the healers did not heal the demon\'s share');
+});
 
 // ---------- 4. codes, links, lessons ----------
 part('codes, links, lessons');
