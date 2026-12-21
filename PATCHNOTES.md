@@ -10,6 +10,9 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   don't stack. It still gives 3% crit.
 - Blackthorne Boots work in an imported build: +6% crit with your spells and item hits against a target below 25% health,
   as in the sim.
+- Max Pre-BiS gear follows the sim's newest lists: Fire Demo, Incinerate Pandemic and Incinerate DS wear the Premier High
+  Warlord's War Staff.
+- The PvP sets work in an imported build: with enough pieces, your Immolate casts 0.2 s faster, as in the sim.
 
 ### 2026-12-18
 - Life Tap costs 424 health plus your Spirit, as in the game data (it was a flat 424). Improved Life Tap still raises only
