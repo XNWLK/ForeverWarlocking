@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "c22ea92",
-    "subject":  "v286: Premier cloaks and insignias are Phase 1",
+    "commit":  "3d7bd8f",
+    "subject":  "v287: links and codes are checked more strictly",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-21 21:22",
+    "synced":  "2026-12-22 01:08",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
