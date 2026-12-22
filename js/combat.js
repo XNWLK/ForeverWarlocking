@@ -2021,7 +2021,7 @@ export function createCombat(opts) {
     // The time left counts from the moment you are free, like the clock above (the engine decides then).
     const left = remaining == null ? Infinity : walk || S.fightStart === null ? remaining : Math.max(0, remaining - (at - S.t));
     const view = {
-      t: at - off, remaining: left, cfg: cfg, build: build, spells: SPELLS,   // spells: sim v238 (the build's ranks)
+      t: at - off, remaining: left, cfg: cfg, build: build, spells: SPELLS, table: table,   // spells: sim v238 (the build's ranks); table: sim v288 (the spells it has)
       mana: mana, maxMana: stats.maxMana, shards: shards, cds: shift(S.cds), buffs: shift(buffs),
       targetHpPct: T[boss].hpPct, brandCharges: T[boss].brandCharges,
       multiTargets: standing.length, havocTarget: havoc ? standing.indexOf(havoc) + 1 : wantsHavoc ? 2 : 0, nextTarget: 0, actionIndex: 0,

@@ -426,6 +426,15 @@ attempt('a boss hits you', () => {
   check(Math.abs(c.petHealth().hp - pet) <= 1, 'the healers did not heal the demon\'s share');
 });
 
+// An imported build may have a condition that asks for the cast time of a spell the build does not have (sim v288).
+attempt('a condition on a spell the build lacks', () => {
+  const b = copy(demo), c0 = setUp(demo, 'orc', settings({}), { targets: 1 }), lacks = ['incinerate', 'soulFire', 'conflagrate', 'wrack'].filter(k => WL.SPELLS[k] && !c0.table[k])[0];
+  check(!!lacks, 'the test needs a spell this build does not have');
+  b.actWhen = {};
+  b.rotation.forEach(k => { if (WL.ACTIONS[k] && !WL.ACTIONS[k].filler) b.actWhen[k] = { t: 'fight', op: '>', v: { cast: lacks } }; });
+  const c = setUp(b, 'orc', settings({}), { targets: 1, timedDuration: 30 }), out = play(c, { until: 40 });
+  check(c.state.over && c.result.total > 0 && !out.bad, 'a fight with a condition on ' + lacks + ' does not run to its end');
+});
 // Your bests: when one no longer compares with a new fight (js/bests.js).
 attempt('old bests', () => {
   const late = Date.now() + 1e9, old = (best, now) => whyOld(Object.assign({ dps: 1100, pct: 96, at: late }, best), now);

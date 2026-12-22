@@ -39,7 +39,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   goes from button to button, and Escape closes it even while you type.
 - Item effects, cooldown timelines and cheat mode of an imported code that the game does not play are switched off for you
   and for the sim average, and listed.
-- Codes and links are checked more strictly when you open them, as in the sim (v287).
+- Codes and links are checked more strictly when you open them, as in the sim (v287). An imported build whose conditions ask
+  for a spell it does not have works now, instead of stopping the fight (v288).
 - Links to the page show a picture and a short description when posted in a chat.
 - If your browser has 3D graphics switched off, the page says so and what to try. Copy buttons no longer get stuck on
   "Copied", and long sessions use less graphics memory.
