@@ -79,6 +79,8 @@ export function createCombat(opts) {
   let stats = WL.computeStats(build, raceKey, cfg);
   let table = WL.buildSpellTable(build, stats, cfg);
   const SPELLS = Object.assign({}, WL.spellsFor(cfg, build));   // sim v238: with the build's own spell ranks (build.ranks)
+  // Sim v289: a build with two Shadow Bolts. "Shadow Bolt (highest rank)" has its name from the sim; the other says its rank.
+  if (twoBolts(build) && WL.rankTag && SPELLS.shadowBolt) SPELLS.shadowBolt = Object.assign({}, SPELLS.shadowBolt, { name: SPELLS.shadowBolt.name + WL.rankTag(SPELLS.shadowBolt) });
   // Sim v248: summoning your demon again after it died - a cast bar of its own (key 'summon'; not in the spell table).
   const SUMMON_IDS = { imp: 688, succubus: 712, voidwalker: 697, felhunter: 691 };
   if (BUILD0.pet && cfg.pets && cfg.pets[BUILD0.pet]) {
@@ -935,7 +937,7 @@ export function createCombat(opts) {
     const sp = P.c.spell;
     if (FS && P.key === 'imp' && P.fsUntil <= S.t + EPS && fireShieldCast()) return;   // sim v248: Fire Shield on the tank
     if (sp.cd && P.lashReady > S.t + EPS) { petEvent(P.lashReady, 2, 'petAct'); return; }
-    if (P.mana < sp.cost) { if (P.regen > 0) petEvent(S.t + Math.max(0.1, (sp.cost - P.mana) / P.regen), 2, 'petAct'); return; }   // its own regen (sim v209)
+    if (P.mana + 1e-6 < sp.cost) { if (P.regen > 0) petEvent(S.t + Math.max(0.1, (sp.cost - P.mana) / P.regen), 2, 'petAct'); return; }   // its own regen (sim v209)
     P.mana -= sp.cost;
     if (sp.cd) P.lashReady = S.t + sp.cd;
     if (sp.cast) {
@@ -2011,7 +2013,10 @@ export function createCombat(opts) {
     const wantsHavoc = standing.length >= 2 && !!table.baneOfHavoc && tv('baneOfHavoc') > 0;
     let mana = S.mana - (c ? c.cost : 0), shards = S.shards;
     if (c && SPELLS[c.key].shards && !c.decimation) shards -= SPELLS[c.key].shards;
-    if (!walk && wantsHavoc && !havoc && mana >= table.baneOfHavoc.cost) return { key: 'baneOfHavoc', target: standing[1], action: null, racial: false, why: 'havoc' };
+    if (!walk && wantsHavoc && !havoc) {                  // sim v289: short of mana it taps first; without the health for that the list goes on
+      if (mana >= table.baneOfHavoc.cost) return { key: 'baneOfHavoc', target: standing[1], action: null, racial: false, why: 'havoc' };
+      if (stats.maxMana >= table.baneOfHavoc.cost && canTap()) return { key: 'lifeTap', target: boss, action: null, racial: false, why: 'mana', need: 'baneOfHavoc' };
+    }
     // A mana potion or rune ready by then is used before the choice (the engine's decide), and one still to come lowers
     // the need to Life Tap (freeManaLevel).
     const itemReady = function (c) { return !S.cds['cd:' + c.cdGroup] || S.cds['cd:' + c.cdGroup] <= at + EPS; };
@@ -2325,6 +2330,7 @@ export const ACTION_SPELLS = {
   shadowburn: ['shadowburn'], shadowburnSnF: ['shadowburn'],
   soulFire: ['soulFire'], soulFireShards: ['soulFire'],
   shadowTrance: ['shadowBolt'], isbUpkeep: ['shadowBolt'], shadowBoltSpread: ['shadowBolt'], shadowBolt: ['shadowBolt'],
+  shadowBoltMax: ['shadowBoltMax'],                        // sim v289: the highest rank, next to a low-rank filler
   lifeTapPet: ['lifeTap'], lifeTapBelow: ['lifeTap'], lifeTapNeed: ['lifeTap'],
   wrack: ['wrack'], wrackDots: ['wrack'], incinerate: ['incinerate'], drainLife: ['drainLife'],
   hellfire: ['hellfire'], rainOfFire: ['rainOfFire'],
@@ -2335,7 +2341,12 @@ export const ACTION_SPELLS = {
 // On the bar by themselves only when they matter: Health Funnel and Summon when your demon takes damage
 // (fight.petDmgTaken), Drain Soul with the adds. cfg: the fight's settings (optional).
 function harvestOn(cfg, build) { return !!(cfg && cfg.fight && cfg.fight.soulHarvestEvery > 0 && build.talents && build.talents.soulHarvesting > 0); }
-function onBook(key, build, cfg) { return key === 'drainSoul' ? harvestOn(cfg, build) : key === 'healthFunnel' ? !!build.pet : true; }
+// Sim v289: the spell table of every build has 'shadowBoltMax', a Shadow Bolt of the highest rank. It is a button of its own only
+// when it is another spell than the build's Shadow Bolt (a lower rank, build.ranks) or the build's list casts it.
+export function twoBolts(build) {
+  return !!(build.ranks && build.ranks.shadowBolt) || (build.rotation || []).some(function (a) { return actionSpells(build, a).indexOf('shadowBoltMax') >= 0; });
+}
+function onBook(key, build, cfg) { return key === 'shadowBoltMax' ? twoBolts(build) : key === 'drainSoul' ? harvestOn(cfg, build) : key === 'healthFunnel' ? !!build.pet : true; }
 
 // What the spellbook shows: every spell this character can cast, then the race's cooldown and Amplify Curse when
 // they are there. Ordered by their usual slot, then by name.
@@ -2354,6 +2365,7 @@ export function bookSpells(build, table, race, names, cfg) {
 // in for: Incinerate and Wrack for Shadow Bolt, Conflagrate for Searing Pain, and so on.
 const HOME = {
   curseOfElements: [0], searingPain: [1], shadowBolt: [2], immolate: [3], corruption: [4], baneOfAgony: [5], baneOfDoom: [6],
+  shadowBoltMax: [3, 9],                                   // sim v289: right next to Shadow Bolt
   deathCoil: [7], lifeTap: [8], soulFire: [9], drainLife: [10], racial: [11],
   baneOfHavoc: [12], rainOfFire: [13], hellfire: [14], curseOfExhaustion: [0],
   incinerate: [2], wrack: [2, 10], conflagrate: [1], shadowburn: [9, 7], siphonLife: [6, 7]

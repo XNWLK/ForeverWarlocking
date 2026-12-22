@@ -75,7 +75,7 @@ export function createAids(WL, handlers) {
   // ---------- the sim's next cast ----------
   // Why the sim would cast it, in a few words: the line of its priority list that applies, said as what is the case
   // right now. No numbers that count down - the line must not flicker.
-  const FILLER = { wrack: 1, shadowBolt: 1, incinerate: 1, drainLife: 1, hellfire: 1, rainOfFire: 1, searingPain: 1 };
+  const FILLER = { wrack: 1, shadowBolt: 1, shadowBoltMax: 1, incinerate: 1, drainLife: 1, hellfire: 1, rainOfFire: 1, searingPain: 1 };
   function reason(w, combat) {
     const many = character.targets > 1, there = many ? 'dummy ' + w.target : 'the target';
     const name = function (k) { return character.spells[k] ? character.spells[k].name : k; };
@@ -122,6 +122,10 @@ export function createAids(WL, handlers) {
       return 'your demon is below ' + (p && p.pct != null ? p.pct : 50) + '% health' + (life && life.max > 0 ? ' (' + Math.round(100 * life.hp / life.max) + '%)' : '');
     }
     if (a === 'curseOfExhaustion') return combat.debuff(w.target, 'coex') ? 'it is about to run out (it replaces your Curse of the Elements)' : missing + ', and your Curse of the Elements is not either';
+    if (a === 'shadowBoltMax') {                           // sim v289: the big bolt while there is mana for it
+      const p = character.build.params && character.build.params.shadowBoltMax, pct = p && p.pct != null ? p.pct : 50;
+      return combat.state.mana >= combat.stats.maxMana * pct / 100 ? 'nothing else is due, and mana is at ' + pct + '% or more' : 'the fight is nearly over: use up your mana';
+    }
     if (FILLER[a]) return 'nothing else is due: the filler';
     if (/^rule:/.test(a || '')) {                          // one of the build's own rules: its condition is the reason
       const r = character.build.rules && character.build.rules[+a.slice(5)];

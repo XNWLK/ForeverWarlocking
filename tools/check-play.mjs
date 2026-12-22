@@ -47,7 +47,7 @@ registerHooks({
     ? { format: 'module', shortCircuit: true, source: [...names].map(n => 'export const ' + n + ' = globalThis.THREE_STAND_IN.' + n + ';').join('\n') } : next(url, context)
 });
 
-const { createCombat, QUEUE_WINDOW } = await js('combat.js');
+const { createCombat, QUEUE_WINDOW, actionBarFor, bookSpells } = await js('combat.js');
 const { ENCOUNTERS, createEncounter } = await js('encounter.js');
 const { whyOld, oldText } = await js('bests.js');
 const { bossChallenge, makeBossFight } = await js('bosses.js');
@@ -434,6 +434,42 @@ attempt('a condition on a spell the build lacks', () => {
   b.rotation.forEach(k => { if (WL.ACTIONS[k] && !WL.ACTIONS[k].filler) b.actWhen[k] = { t: 'fight', op: '>', v: { cast: lacks } }; });
   const c = setUp(b, 'orc', settings({}), { targets: 1, timedDuration: 30 }), out = play(c, { until: 40 });
   check(c.state.over && c.result.total > 0 && !out.bad, 'a fight with a condition on ' + lacks + ' does not run to its end');
+});
+// Two Shadow Bolts (sim v289): each a button of its own, only in a build that casts both.
+attempt('two Shadow Bolts', () => {
+  WL.BUILDS.forEach(b => {
+    const c = fresh(b, 'orc'), cfg = settings({}), race = WL.RACES.orc, two = WL.expandGroups(b).indexOf('shadowBoltMax') >= 0;
+    const bar = actionBarFor(b, c.table, race, 15, {}, cfg), book = bookSpells(b, c.table, race, k => (c.spells[k] ? c.spells[k].name : k), cfg);
+    check((bar.indexOf('shadowBoltMax') >= 0) === two && (book.indexOf('shadowBoltMax') >= 0) === two, b.short + ': the highest rank on the bar ' + bar.indexOf('shadowBoltMax') + ', in the book ' + book.indexOf('shadowBoltMax'));
+    if (two) check(bar.indexOf('shadowBolt') === 2 && bar.indexOf('shadowBoltMax') === 3 && c.spells.shadowBolt.name === 'Shadow Bolt (Rank ' + b.ranks.shadowBolt + ')' && c.spells.shadowBolt.name !== c.spells.shadowBoltMax.name, b.short + ': the two bolts are ' + bar.join(' '));
+    else check(c.spells.shadowBolt.name === 'Shadow Bolt', b.short + ': its Shadow Bolt is called ' + c.spells.shadowBolt.name);
+  });
+  const max = WL.BUILDS.filter(b => WL.expandGroups(b).indexOf('shadowBoltMax') >= 0)[0];
+  check(!!max, 'no build with two Shadow Bolts: this test has nothing to look at');
+  if (!max) return;
+  const c = fresh(max, 'orc'), full = c.state.mana, big = c.cost('shadowBoltMax'), small = c.cost('shadowBolt');
+  check(small < big / 5 && c.table.shadowBolt.cast < c.table.shadowBoltMax.cast, 'the low rank costs ' + small + ' of ' + big);
+  check(c.press('shadowBoltMax', STILL).ok, 'the highest rank does not start'); c.update(5, STILL);
+  check(Math.abs(c.result.bySpell.shadowBoltMax.casts - 1) < 1e-9 && c.state.mana < full, 'the highest rank did not land');
+  // Everything else is up: with mana the big bolt, without it the small one, and the big one again as the fight ends.
+  ['curseOfElements', 'baneOfDoom', 'corruption', 'searingPain'].forEach(k => { c.press(k, STILL); c.update(c.state.t + 3, STILL); });
+  const next = (mana, left) => { c.state.mana = c.stats.maxMana * mana; const w = c.simWould(left); return w && w.key; };
+  const seen = [next(0.9, 100), next(0.3, 100), next(0.3, 10)];
+  check(seen.join() === 'shadowBoltMax,shadowBolt,shadowBoltMax', 'the sim\'s next cast: ' + seen.join());
+});
+// Bane of Havoc without the mana for it: a Life Tap first (sim v289).
+attempt('Bane of Havoc needs its mana', () => {
+  const b = WL.BUILDS.filter(x => x.talents.baneOfHavoc)[0];
+  check(!!b, 'no build with Bane of Havoc');
+  if (!b) return;
+  const c = fresh(b, 'orc', {}, { targets: 2 });
+  check(c.simWould(100).key === 'baneOfHavoc', 'with full mana it is ' + c.simWould(100).key);
+  c.state.mana = c.cost('baneOfHavoc') - 5;
+  const w = c.simWould(100);
+  check(w && w.key === 'lifeTap' && w.need === 'baneOfHavoc', 'short of mana it is ' + (w && w.key));
+  c.state.health = 1;
+  const none = c.simWould(100);
+  check(!none || (none.key !== 'baneOfHavoc' && none.key !== 'lifeTap'), 'without mana or health it is ' + (none && none.key));
 });
 // Your bests: when one no longer compares with a new fight (js/bests.js).
 attempt('old bests', () => {

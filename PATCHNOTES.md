@@ -7,6 +7,10 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ### 2026-12-22
 **Fights**
+- Shadow Demo has a new rotation, as in the sim (v289): the highest rank of Shadow Bolt while your mana is at 50% or more
+  and in the last 12 seconds, else Rank 2, which is faster and costs next to nothing. Both are on your bar, on 3 and 4 with
+  the usual keys, and each says its rank. It hardly ever needs Life Tap now. The longer the fight, the more it gains.
+- The sim's next cast says Life Tap when you are short of mana for Bane of Havoc.
 - Item procs (Soulrip Staff, Prism of Duality) work in every fight. After a Reset or the pull timer they hardly went off
   until you changed your build, race or gear, so your DPS came out a little too low.
 - A spell you press just before you are free goes to the target you had when you pressed it, also when you have switched

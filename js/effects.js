@@ -17,6 +17,7 @@ const STRAW = new THREE.BoxGeometry(0.03, 0.22, 0.03);
 // to the target; land / apply / tick = what plays on the target when it hits, is put on, or ticks.
 export const SPELL_FX = {
   shadowBolt:      { cast: 0xa06bff, bolt: { style: 'shadow', color: 0x8a4cff, core: 0x1c0a38, size: 0.34, speed: 40 }, land: 'shadowHit' },
+  shadowBoltMax:   { cast: 0xa06bff, bolt: { style: 'shadow', color: 0x8a4cff, core: 0x1c0a38, size: 0.44, speed: 40 }, land: 'shadowHit' },   // sim v289
   soulFire:        { cast: 0xff8a2a, bolt: { style: 'fire', color: 0xff6a1a, core: 0xfff0b0, size: 0.6, speed: 32 }, land: 'explosion' },
   incinerate:      { cast: 0xffa53a, bolt: { style: 'fire', color: 0xffa53a, core: 0xfff3c4, size: 0.3, speed: 44 }, land: 'fireHit' },
   deathCoil:       { cast: 0x6dff8f, bolt: { style: 'coil', color: 0x58e06f, core: 0xe8ffe0, size: 0.34, speed: 28 }, land: 'coilHit' },

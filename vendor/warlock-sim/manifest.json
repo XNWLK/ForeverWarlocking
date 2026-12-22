@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "52f6714",
-    "subject":  "v288: hit weight near the cap, own gear kept, Horde / Alliance items, phone layout, bug fixes",
+    "commit":  "6fc76d9",
+    "subject":  "v289: Shadow Demo casts two ranks of Shadow Bolt, page and engine fixes",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-22 02:57",
+    "synced":  "2026-12-22 05:07",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

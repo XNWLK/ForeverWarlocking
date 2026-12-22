@@ -201,13 +201,25 @@ for (const scene of SCENES) {
         const cuts = new Set(sim.log.filter(l => l.type === 'clip' || l.type === 'recast').map(l => l.t));
         // Sim v248: Fel Domination goes with the summon here (no press of its own); 'summon:imp' etc. is the Summon key.
         const presses = sim.log.filter(l => (l.type === 'cast' || l.type === 'racial') && l.precast == null && l.spell !== 'felDomination');
-        let racialOff = 0, itemsT = null, itemsNow = 0;
+        // Sim v289: the engine can stop a channel and then cast nothing for a while (Hellfire, and no health for the Life Tap it
+        // needs next). No press comes at that moment, so the channel is stopped here as you would, with Escape.
+        const stops = sim.log.filter(l => l.type === 'clip' && l.for !== 'health' && !presses.some(p => Math.abs(p.t - l.t) < 0.0015));
+        let racialOff = 0, itemsT = null, itemsNow = 0, stoppedAt = -Infinity;
         for (let n = 0; n < presses.length; n++) {
           const entry = presses[n];
           // The engine's log rounds times to a millisecond. The exact moment is when the caster became free, or (when
           // a channel was cut short for this cast) the channel tick it was cut at, or the end of a movement phase, or
           // a tenth of a second later each time the engine found nothing to cast - whichever lies at the logged time.
           const logged = entry.t + shift;
+          while (stops.length && stops[0].t < entry.t) {
+            const when = stops.shift().t + shift;
+            combat.update(when - 0.001, ctx);
+            const running = combat.state.channel, exact = running && running.tickAt != null ? running.tickAt + combat.channelEndDelay : when;
+            if (!running) continue;
+            stoppedAt = Math.abs(exact - when) < 0.00051 ? exact : when;
+            combat.update(stoppedAt, ctx);
+            combat.cancel();
+          }
           combat.update(logged - 0.001, ctx);
           let at = logged, off = 0.00051;
           // Firm moments first: when you became free, a queued event, the edges of a movement phase. The 0.1 s idle steps
@@ -216,7 +228,7 @@ for (const scene of SCENES) {
           // Sim v233: a channel cut for a higher spell is cut the reaction time after the tick that found it.
           const ch = combat.state.channel;
           if (ch && ch.tickAt != null) firm.push(ch.tickAt + combat.channelEndDelay);
-          const freeSince = combat.freeAt();   // when the caster became free (the engine waits from there; after a channel's own end its reaction time later)
+          const freeSince = Math.max(combat.freeAt(), stoppedAt);   // when the caster became free (the engine waits from there; after a channel's own end its reaction time later)
           if (cfg.fight.moveEvery) {
             const k = Math.floor(entry.t / cfg.fight.moveEvery);
             firm.push(shift + k * cfg.fight.moveEvery, shift + k * cfg.fight.moveEvery + cfg.fight.moveDuration);

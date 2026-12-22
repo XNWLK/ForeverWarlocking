@@ -100,8 +100,9 @@ export function lessonsFor(WL, build) {
   list.push({
     id: 'filler', title: 'Never stop casting',
     text: ['Most of your damage comes from casting all the time. Whenever nothing more important is due, you cast your filler: ' + name(fillerSpell) + '. The last line of the rotation says so: "' + line(filler) + '".',
+           has('shadowBoltMax') ? 'This build has two Shadow Bolts. "' + line('shadowBoltMax') + '", else ' + name('shadowBolt') + ' at Rank ' + ((build.ranks && build.ranks.shadowBolt) || 'x') + ': it casts faster, costs very little mana and still gets your full spell power.' : '',
            'Press your next spell while the cast bar is still running: a press up to 0.4 s before you are free is remembered and goes off the moment you are. That way not a moment is lost between two casts.',
-           'Instant spells still start a global cooldown of about 1.5 s. Time on the global cooldown counts as casting.'],
+           'Instant spells still start a global cooldown of about 1.5 s. Time on the global cooldown counts as casting.'].filter(Boolean),
     test: { text: '45 seconds on one dummy. Keep casting from your first spell to the end.', targets: 1, fight: { timed: true, seconds: 45 },
             checks: [idleCheck(5)] }
   });
@@ -197,7 +198,9 @@ export function lessonsFor(WL, build) {
 
   list.push({
     id: 'mana', title: 'Mana and Life Tap',
-    text: ['Life Tap turns health into mana. Tap before you run dry, not after: "' + line('lifeTapNeed') + '". A press that fails for lack of mana is time lost.',
+    text: ['Life Tap turns health into mana. Tap before you run dry, not after' + (has('lifeTapNeed') ? ': "' + line('lifeTapNeed') + '"' : '') + '. A press that fails for lack of mana is time lost.',
+           // Sim v289: Shadow Demo has no Life Tap line any more
+           has('shadowBoltMax') && !has('lifeTapNeed') ? 'This build hardly ever needs it: below ' + (WL.actionParams ? WL.actionParams(build, 'shadowBoltMax').pct : 50) + '% mana it goes on with the cheap rank of ' + name('shadowBolt') + '. Tap only when you cannot pay for the next spell.' : '',
            // Sim v232: a build can hold that tap (Shadow Demo: not in the last 15 s of Bane of Doom)
            build.actWhen && build.actWhen.lifeTapNeed && JSON.stringify(build.actWhen.lifeTapNeed).indexOf('baneOfDoom') >= 0 ? 'No tap while Bane of Doom is about to explode: its explosion then lands while your damage bonuses are up.' : '',
            'Do not tap more than you need: each tap costs a global cooldown, and mana left at the end is wasted. While you have to move, a Life Tap is a good thing to do - it is instant.'].filter(Boolean),

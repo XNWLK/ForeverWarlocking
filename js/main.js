@@ -495,7 +495,7 @@ const extras = createExtras(WL, {
 
 // Spells with no icon of their own in the sim's sheet use their talent's (the sim's page does the same since sim v248);
 // the sim's log names a summon 'summon:<demon>' (its demon's picture). 'summon' (your own) is set in newCharacter.
-[['healthFunnel', 'talent_improvedHealthFunnel'], ['curseOfExhaustion', 'talent_curseOfExhaustion'], ['felDomination', 'talent_felDomination'], ['soulHarvest', 'talent_soulHarvesting'],
+[['shadowBoltMax', 'shadowBolt'], ['healthFunnel', 'talent_improvedHealthFunnel'], ['curseOfExhaustion', 'talent_curseOfExhaustion'], ['felDomination', 'talent_felDomination'], ['soulHarvest', 'talent_soulHarvesting'],
  ['summon:imp', 'pet_imp'], ['summon:succubus', 'pet_succubus'], ['summon:felhunter', 'pet_felhunter'], ['summon:voidwalker', 'pet_voidwalker'], ['pet:fireShield', 'pet_imp']].forEach(function (p) {
   if (!WL.ICONS[p[0]] && WL.ICONS[p[1]]) WL.ICONS[p[0]] = WL.ICONS[p[1]];
 });
@@ -979,7 +979,7 @@ function openStoredFight(f) {
 let simWorker = null, simBroken = false, simJob = 0, reviewEnds = false;
 // The spells of this character that can be cast before the fight so that they land as it begins.
 function precastChoices() {
-  return (WL.PRECAST_SPELLS || []).filter(function (k) { return character.bar.indexOf(k) >= 0 && combat.table[k] && combat.table[k].cast > 0; });
+  return (WL.PRECAST_SPELLS || []).concat('shadowBoltMax').filter(function (k) { return character.bar.indexOf(k) >= 0 && combat.table[k] && combat.table[k].cast > 0; });
 }
 // Shows the sim's numbers that fit the fight: with the precast you opened with, or without one.
 function useSimResult() {
@@ -1053,7 +1053,7 @@ function onCombatEvent(e) {
   if (e.type === 'precast') {                              // you opened with a precast (key), or it was stopped after the pull (null)
     useSimResult();
     showBest();
-    if (e.key) hud.log('Precast: ' + combat.spells[e.key].name + '. The sim is measured with the same precast.', 'proc');
+    if (e.key) hud.log('Precast: ' + combat.spells[e.key].name + '. The sim is measured with ' + (e.key === 'shadowBolt' && WL.expandGroups(character.build).indexOf('shadowBoltMax') >= 0 ? 'a precast of the highest rank.' : 'the same precast.'), 'proc');   // sim v289 (WL.precastOf)
     return;
   }
   if (e.type === 'injured' || e.type === 'healed') { recorder.event(e, combat); return; }   // a boss fight hurts you; its healers heal you (js/boss.js logs it)

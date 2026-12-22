@@ -439,6 +439,7 @@ export function createHud(WL, handlers) {
         slot.secs = document.createElement('span'); slot.secs.className = 'secs';
         slot.count = document.createElement('span'); slot.count.className = 'count';
         button.append(img, slot.cool, slot.secs, slot.count);
+        slot.rank = /^shadowBolt(Max)?$/.test(key) && c.bar.indexOf('shadowBolt') >= 0 && c.bar.indexOf('shadowBoltMax') >= 0 ? 'R' + c.spells[key].rank : '';
         setTip(button, function () { return spellTip(i); });
       }
       button.addEventListener('click', function () { button.blur(); if (editing) pickSlot(i); else if (key) handlers.onPress(key); });
@@ -532,7 +533,7 @@ export function createHud(WL, handlers) {
     if (s.threatMult && lastCombat) notes.push('Causes ' + (Math.round(lastCombat.threatMult(key) * 100) / 100) + ' times its damage as threat.');
     if (e.radius) notes.push('Hits every dummy within ' + e.radius + ' yd of ' + (e.range ? 'your target.' : 'you.'));
     notes.push(keyLine);
-    return { title: s.name, right: s.rank ? 'Rank ' + s.rank : '', rows: rows, text: spellText(s.id), notes: notes };
+    return { title: s.name, right: s.rank && !/ \(Rank \d+\)$/.test(s.name) ? 'Rank ' + s.rank : '', rows: rows, text: spellText(s.id), notes: notes };
   }
 
   // What a buff or debuff says: by its key. Texts from the game's data where they describe the effect itself.
@@ -729,10 +730,11 @@ export function createHud(WL, handlers) {
       setClass(slot.button, 'unusable', why === 'shards' || why === 'health' || why === 'immolate' || why === 'dead' || why === 'noPet' || why === 'petFull' || why === 'noAdd' || why === 'petAway' || S.over);
       setClass(slot.button, 'active', !!((cast && cast.key === key) || (channel && channel.key === key)));
       setClass(slot.button, 'queued', combat.queuedKey === key);
-      setClass(slot.button, 'proc', (key === 'shadowBolt' && combat.buff('shadowTrance')) || (key === 'soulFire' && combat.buff('decimation')) ||
+      setClass(slot.button, 'proc', ((key === 'shadowBolt' || key === 'shadowBoltMax') && combat.buff('shadowTrance')) || (key === 'soulFire' && combat.buff('decimation')) ||
                                     (key === 'drainSoul' && !!combat.harvestDue && combat.harvestDue()) || (key === 'summon' && !pet && !S.over));
-      // Soul Shards are shown only when they can run out (they do not, since the sim made them unlimited).
-      setText(slot.count, c.spells[key] && c.spells[key].shards && isFinite(S.shards) ? String(S.shards) : '');
+      // Soul Shards are shown only when they can run out (they do not, since the sim made them unlimited). Two Shadow Bolts
+      // on the bar have the same picture: each says its rank.
+      setText(slot.count, slot.rank ? slot.rank : c.spells[key] && c.spells[key].shards && isFinite(S.shards) ? String(S.shards) : '');
     }
 
     // Damage meter, a few times a second.
