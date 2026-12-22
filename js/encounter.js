@@ -4,13 +4,16 @@
 //   move  - you are made to move for a while: only instant spells work.
 //   hits  - a barrage: for a while you take a hit every so often.
 //   call  - a dummy is called out: switch to it. Nothing else happens; how fast you switched is kept for the review.
-//   add   - a dummy joins the fight, in the first place that is free (it waits for one if none is).
+//   add   - a dummy joins the fight, in the first place that is free (it waits for one if none is). The fight ends when
+//           everything is dead, so time the last one well before a very good player is done. For an even better one the next
+//           add comes early, when less than NEARLY health is left standing.
 // The rules of casting stay in combat.js: this file only says when you are made to move, calls combat.hit(), and
 // draws the fire. The sim cannot follow a script, so its number is for a fight of the same length with about as much
 // moving and as many hits, spread evenly (see simFight below).
 import * as THREE from 'three';
 import { light } from './kit.js';
 
+const NEARLY = 8000;                                       // about two big hits: with more than this left, the fight cannot be over in one
 const FIRE_RADIUS = 4, FIRE_WARN = 2, FIRE_BURN = 8, FIRE_STEP_OUT = 1.5, WARN = 3;
 
 function every(first, step, until, make) {
@@ -27,8 +30,8 @@ export const ENCOUNTERS = [
     text: 'Three minutes on three dummies. Every 12 seconds another dummy is called out: switch to it (Tab or a click) as fast as you can. The review says how fast you were.',
     script: CALLS.map(function (n, i) { return { at: 6 + i * 12, call: n }; }) },
   { id: 'adds', name: 'Reinforcements', targets: 3, fight: { timed: false, seconds: 180 }, healths: [60000, 12000, 12000], absent: [2, 3], simTargets: 1, simHealth: 96000,
-    text: 'A boss with 60,000 health. After 15, 45 and 75 seconds an add with 12,000 health joins it. It ends when everything is dead. The sim cannot do adds: it is measured on one dummy with the same total health.',
-    script: [{ at: 15, add: true }, { at: 45, add: true }, { at: 75, add: true }] },
+    text: 'A boss with 60,000 health. After 15, 35 and 55 seconds an add with 12,000 health joins it; the third waits while the first two both stand. It ends when everything is dead. The sim cannot do adds: it is measured on one dummy with the same total health.',
+    script: [{ at: 15, add: true }, { at: 35, add: true }, { at: 55, add: true }] },
   { id: 'fireDance', name: 'Fire dance', targets: 1, fight: { timed: true, seconds: 180 },
     text: 'Three minutes. Every 15 seconds fire lands where you stand: step out of it, or it pushes your casts back.',
     script: every(10, 15, 160, function (at) { return { at: at, fire: true }; }) },
@@ -84,6 +87,13 @@ export function createEncounter(scene, handlers) {
   }
   function start(encounter) { script = encounter ? encounter.script : null; reset(); }
 
+  // The health of everything that still stands.
+  function standing(combat) {
+    let left = 0;
+    for (let ti = 1; ti <= combat.targetCount; ti++) if (combat.alive(ti)) left += combat.state.targets[ti].health;
+    return left;
+  }
+
   // t: seconds into the fight (0 before it starts); player: { x, z }; combat: the casting rules; dt: seconds since
   // the last picture. Sets out.forced (you are made to move) and out.banner ({ text, soon } or null).
   function update(dt, time, player, combat) {
@@ -113,7 +123,7 @@ export function createEncounter(scene, handlers) {
         if (until <= 0) { st.started = true; call = { e: e, st: st }; }   // the latest call that has come is the one that counts
       } else if (e.add) {
         if (until > 0 && until <= WARN && until < soonIn) { soonIn = until; soon = 'An add in ' + until.toFixed(1); }
-        if (until <= 0 && !st.started) {
+        if (!st.started && (until <= 0 || standing(combat) < NEARLY)) {
           for (let ti = 2; ti <= combat.targetCount && !st.started; ti++) if (!combat.alive(ti) && combat.spawn(ti)) st.started = true;
         }
       } else if (e.hits) {

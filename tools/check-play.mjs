@@ -49,6 +49,7 @@ registerHooks({
 
 const { createCombat, QUEUE_WINDOW } = await js('combat.js');
 const { ENCOUNTERS, createEncounter } = await js('encounter.js');
+const { whyOld, oldText } = await js('bests.js');
 const { bossChallenge, makeBossFight } = await js('bosses.js');
 const { lessonsFor, judgeLesson } = await js('lessons.js');
 const { makeLink, readLink } = await js('share.js');
@@ -220,24 +221,26 @@ const scene = anything(), quiet = { burn() {} };
 // Math.random with a seed: the scripts roll their own dice.
 function dice(seed) { let a = seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 part('scripted encounters');
-ENCOUNTERS.forEach((e, i) => {
-  const build = WL.BUILDS[i % 5], race = RACES[(i + 1) % 5], name = e.name + ', ' + build.short + ', ' + race;
+// A script with adds is played by every build, six times each: a lucky fight must not be over before the last add joins. And once
+// each against half the health: somebody twice as strong.
+ENCOUNTERS.forEach((e, i) => (e.script.some(x => x.add) ? WL.BUILDS.flatMap((b, k) => [0, 1, 2, 3, 4, 5, 6].map(n => [b, RACES[(k + n) % 5], 7 + n, n === 6 ? 0.5 : 1])) : [[WL.BUILDS[i % 5], RACES[(i + 1) % 5], 7, 1]]).forEach(([build, race, seed, share]) => {
+  const name = e.name + ', ' + build.short + ', ' + race + (seed === 7 ? '' : ', seed ' + seed) + (share < 1 ? ', half the health' : '');
   attempt(name, () => {
     dice(20 + i);
     const log = [], player = { x: 0, z: 9 }, ctx = { moving: false, petDistance: 0, gaps: DUMMIES };
-    const c = setUp(build, race, settings(e.simFight || {}), { log, targets: e.targets, timedDuration: e.fight.timed ? e.fight.seconds : 0, healths: e.healths, absent: e.absent });
+    const c = setUp(build, race, settings(e.simFight || {}), { log, seed, targets: e.targets, timedDuration: e.fight.timed ? e.fight.seconds : 0, healths: e.healths && e.healths.map(h => h * share), absent: e.absent });
     const enc = createEncounter(scene, quiet);
     enc.start(e);
     const out = play(c, { until: 500, ctx, frame: (dt, now) => { ctx.moving = enc.update(dt, now, player, c).forced; } });
     check(c.state.over, name + ': still going after 500 s');
     if (e.fight.timed) check(Math.abs(c.fightSeconds() - e.fight.seconds) < 1e-6, name + ': lasted ' + c.fightSeconds() + ' s');
     else check(c.state.targets.slice(1).every(t => t.dead), name + ': over with something standing');
-    const came = log.filter(x => x.type === 'spawn').length, due = e.script.filter(x => x.add && x.at < c.fightSeconds() - 0.1).length;   // you can be done before the last one
-    check(came >= due, name + ': ' + came + ' adds came, ' + due + ' were due');
+    const came = log.filter(x => x.type === 'spawn').length, due = e.script.filter(x => x.add).length;
+    check(came === due, name + ': ' + came + ' of ' + due + ' adds joined, over after ' + c.fightSeconds().toFixed(1) + ' s');
     if (e.script.some(x => x.call)) check(/^Target calls: \d+/.test(enc.notes() || ''), name + ': no line about the calls');
     sound(c, name, out, log);
   });
-});
+}));
 
 // The boss script runs as main.js runs it: the boss first, then the casting rules, 20 pictures a second. You stand where the
 // fight puts you (fear and knockbacks move you); once so that you cannot die, so every phase comes, once as you are.
@@ -421,6 +424,16 @@ attempt('a boss hits you', () => {
   check(Math.abs(pet - c.petHealth().hp - 1000 * link) <= 1, 'Soul Link gave the demon ' + (pet - c.petHealth().hp) + ' of 1000');
   c.heal(lost, 'a test');
   check(Math.abs(c.petHealth().hp - pet) <= 1, 'the healers did not heal the demon\'s share');
+});
+
+// Your bests: when one no longer compares with a new fight (js/bests.js).
+attempt('old bests', () => {
+  const late = Date.now() + 1e9, old = (best, now) => whyOld(Object.assign({ dps: 1100, pct: 96, at: late }, best), now);
+  check(old({}, { sim: 1149, procs: true }) === '' && old({ sim: 1149 }, { sim: 1150 }) === '', 'a best from the same numbers counts as old');
+  check(old({}, { sim: 1200 }) === 'sim' && old({ sim: 1149 }, { sim: 1160 }) === 'sim', 'a best against another sim average does not count as old');
+  check(old({ at: 0 }, { sim: 1149, procs: true }) === 'items' && old({ at: 0 }, { sim: 1149 }) === '', 'a best from before the item effects were put right');
+  check(old({ at: 0 }, { sim: 0, id: 'adds' }) === 'adds' && old({ pct: 0 }, { sim: 1149 }) === '' && whyOld(null, {}) === '', 'a best of Reinforcements, without a share, or none at all');
+  ['sim', 'items', 'adds'].forEach(k => check(oldText(k).length > 20, 'no reason to read for ' + k));
 });
 
 // ---------- 4. codes, links, lessons ----------

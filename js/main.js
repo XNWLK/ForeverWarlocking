@@ -666,7 +666,7 @@ function stampBest(best) { return Object.assign(best, { at: Date.now() }, simNow
 function ageOf(best, own) {
   if (!best) return '';
   const same = own || (best.k && best.k === hash(resultKey() + '|' + (combat.state.precastKey || '')));
-  return whyOld(best, { sim: same ? simNow() : 0, procs: own ? combat.hasItemProcs : best.g === 'p1' });
+  return whyOld(best, { sim: same ? simNow() : 0, procs: own ? combat.hasItemProcs : best.g === 'p1', id: own ? '' : challenge.id });
 }
 // The best of the challenge that is running turned out to be old: kept with it, so its card can say so too.
 function noteOldBest() {

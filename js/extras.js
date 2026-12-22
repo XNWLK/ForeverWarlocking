@@ -418,7 +418,7 @@ export function createExtras(WL, handlers) {
       const b = best(d.id), running = !!challenge && challenge.id === d.id;
       card.grade.textContent = b ? b.grade : '';
       card.record.textContent = b ? 'Your best: ' + b.pct + '% of the sim, ' + whole(b.dps) + ' DPS' : 'Not played yet';
-      oldMark(card.record, whyOld(b, { sim: 0, procs: !!b && b.g === 'p1' }));
+      oldMark(card.record, whyOld(b, { sim: 0, procs: !!b && b.g === 'p1', id: d.id }));
       card.button.textContent = running ? 'End' : b ? 'Play again' : 'Start';
       card.box.classList.toggle('on', running);
     });

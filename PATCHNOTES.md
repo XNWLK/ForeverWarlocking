@@ -15,6 +15,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 - Onyxia: Molten Skin and Soul Link reduce the damage you take, and your demon takes its share. The raid's healers heal it
   too. The screen no longer keeps shaking when the fight ends during her roar.
 - The sim's next cast counts the time left from the moment you are free, so it is right more often near the end.
+- Reinforcements: the adds join after 15, 35 and 55 seconds (they came at 15, 45 and 75), and earlier when almost nothing is
+  left. A very good fight is no longer over before the third one arrives.
 
 **Review and history**
 - "What it cost you" and the uptimes judge a dummy that fell early by the time it stood, not by the whole fight.
