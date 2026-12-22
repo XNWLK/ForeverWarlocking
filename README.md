@@ -58,7 +58,13 @@ version made from the files' contents, so a browser never mixes old and new file
 
 ## Notice
 
-Copyright © 2026 XNWLK. All rights reserved. This repository has no open-source license.
+Copyright © 2026 XNWLK. This project is free software under the GNU General Public License, version 3 (GPL-3.0): you may
+use, change and share it, and a version you share must come under the same license, with its source code. The full text
+is in [LICENSE](LICENSE). It comes without any warranty.
+
+The license covers Xn's own work only. Blizzard's icons, names, tooltip text and game data (in
+`vendor/warlock-sim/data/`) are not covered by it. Parts of the Onyxia fight are based on another project's code: see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 This is an unofficial fan-made tool. It is not affiliated with, endorsed by or sponsored by Blizzard Entertainment.
 World of Warcraft, Warcraft and Blizzard Entertainment are trademarks or registered trademarks of Blizzard
