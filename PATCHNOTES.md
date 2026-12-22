@@ -23,6 +23,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 - A fight in the History keeps its own name when you start another challenge right after it.
 
 **The page**
+- New here? A small panel on the left explains how to walk, cast and fight, with your own keys. "Show the first steps" under
+  Screen brings it back, and the tips in the combat log are no longer cut off.
+- When a link brings somebody else's setup, "Back to my setup" at the top puts yours back.
+- A best from before the numbers changed is marked "old"; hover it to read why.
+- Keybinds: closing the panel, opening a window or clicking elsewhere stops it waiting for a key. Your next key press is no
+  longer taken as the new key.
 - The sim average is there sooner when you change several things quickly.
 - Playing in two tabs no longer loses bests, grades or lessons.
 - Links to a boss fight open that boss, and your earlier Onyxia results are kept. A link with a wrong date no longer stops

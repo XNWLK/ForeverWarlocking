@@ -7,7 +7,7 @@ import { createControls } from './controls.js';
 import { createHud, ACTION_CODES, RACIAL_ICON } from './hud.js';
 import { createCombat, actionBarFor, bookSpells } from './combat.js';
 import { createSpellbook } from './spellbook.js';
-import { getSetting, setSetting, getStore, saveStore } from './settings.js';
+import { getSetting, setSetting, getStore, saveStore, newPlayer } from './settings.js';
 import { saveFight, listFights, deleteFight, clearFights, KEEP as FIGHTS_KEPT } from './fights.js';
 import { createPet } from './pets.js';
 import { createEffects, SPELL_FX } from './effects.js';
@@ -28,6 +28,7 @@ import { createReplay } from './replay.js';
 import { judgeLesson } from './lessons.js';
 import { noteProgress } from './progress.js';
 import { costs } from './cost.js';
+import { whyOld, oldText, sameSetup } from './bests.js';
 import { BOSSES, bossChallenge, makeBossFight } from './bosses.js';
 
 const WL = window.WL;
@@ -487,6 +488,7 @@ const extras = createExtras(WL, {
   onRobe: function (key) { warlock.setRobe(key); hud.log('You put on another robe.', 'proc'); },
   onUiScale: function (value) { hud.setScale(value); },
   shareLink: shareLink,
+  keyName: function (id) { return hud.labelFor(binds[id]); },   // your key for an action, as printed on your keyboard ('' = none)
   fullLog: function () { return hud.fullLog(); },
   log: function (text, kind) { hud.log(text, kind); }
 });
@@ -655,6 +657,27 @@ function saveBestCurve() {
   if (keys.length > 80) keys.sort(function (a, b) { return all[a].at - all[b].at; }).slice(0, keys.length - 80).forEach(function (k) { delete all[k]; });
   saveStore('curves');
 }
+// What a best is kept with, so that a later version of the numbers can be told from this one: when, the sim's average for
+// this very fight, and which fight that was. The sim's average only once it fits the way you opened (the precast).
+function simNow() { const r = simResults[combat.state.precastKey || '']; return r && !combat.endless ? Math.round(r.dps * 10) / 10 : 0; }
+function stampBest(best) { return Object.assign(best, { at: Date.now() }, simNow() ? { sim: simNow(), k: hash(resultKey() + '|' + (combat.state.precastKey || '')) } : {}); }
+// Why a best no longer compares, as a key ('' when it does). own: a fight you set up yourself (its name says everything that
+// changes its numbers); a challenge's best may be from another build, and then only its date says something.
+function ageOf(best, own) {
+  if (!best) return '';
+  const same = own || (best.k && best.k === hash(resultKey() + '|' + (combat.state.precastKey || '')));
+  return whyOld(best, { sim: same ? simNow() : 0, procs: own ? combat.hasItemProcs : best.g === 'p1' });
+}
+// The best of the challenge that is running turned out to be old: kept with it, so its card can say so too.
+function noteOldBest() {
+  if (!challenge || fastMode) return;
+  const name = challenge.boss ? 'bosses' : challenge.drill ? 'drills' : '', all = name ? getSetting(name) || {} : {}, mine = all[challenge.id], best = challenge.boss ? mine && mine.best : mine;
+  const why = best && !best.old ? ageOf(best, false) : '';
+  if (why !== 'sim') return;
+  const marked = Object.assign({}, best, { old: why });
+  setSetting(name, Object.assign({}, all, { [challenge.id]: challenge.boss ? Object.assign({}, mine, { best: marked }) : marked }));
+  extras.refreshDrills();
+}
 function showBest() {
   const curveKey = bestKey(), curve = curveKey ? getStore('curves')[curveKey] || null : null;
   if (challenge) {
@@ -666,12 +689,12 @@ function showBest() {
   }
   if (challenge) {
     const b = challenge.drill ? (getSetting('drills') || {})[challenge.id] : null;
-    hud.setBest(b ? b.grade + ' \u00b7 ' + b.pct + '%' : '', b ? 'Your best in this challenge: ' + b.dps.toLocaleString('en-US') + ' DPS, ' + b.pct + '% of the sim' : 'No result yet in this challenge');
+    hud.setBest(b ? b.grade + ' \u00b7 ' + b.pct + '%' : '', b ? 'Your best in this challenge: ' + b.dps.toLocaleString('en-US') + ' DPS, ' + b.pct + '% of the sim' : 'No result yet in this challenge', oldText(ageOf(b, false)));
     return;
   }
   if (combat.endless) { raceBest = null; hud.setBest('', 'A fight with infinite health keeps no best: you decide how long it lasts'); return; }
   const b = (getSetting('bests') || {})[fightKey()];
-  hud.setBest(b ? b.dps.toLocaleString('en-US') + ' DPS' : '', b ? 'Your best in the fight that is set up now' + (b.pct ? ': ' + b.pct + '% of the sim' : '') : 'No result yet for the fight that is set up now');
+  hud.setBest(b ? b.dps.toLocaleString('en-US') + ' DPS' : '', b ? 'Your best in the fight that is set up now' + (b.pct ? ': ' + b.pct + '% of the sim' : '') : 'No result yet for the fight that is set up now', oldText(ageOf(b, true)));
 }
 // Once the fight is over: is this your best? Returns { record, best, previous } (null in a challenge or an empty fight).
 function settleBest() {
@@ -683,22 +706,24 @@ function settleBest() {
   if (fightBest) {
     if (fightBest.record && !fightBest.best.pct && pct) {  // the sim's number came in after the fight ended
       fightBest.best.pct = pct;
+      stampBest(fightBest.best);
       const all = Object.assign({}, getSetting('bests'));
       all[fightKey()] = fightBest.best;
       setSetting('bests', all);
       showBest();
     }
+    fightBest.old = oldText(ageOf(fightBest.record ? fightBest.previous : fightBest.best, true));   // the sim's number may have come in since
     return fightBest;
   }
-  const all = Object.assign({}, getSetting('bests')), key = fightKey(), old = all[key] || null, mine = { dps: Math.round(dps), pct: pct, at: Date.now() };
+  const all = Object.assign({}, getSetting('bests')), key = fightKey(), old = all[key] || null, mine = stampBest({ dps: Math.round(dps), pct: pct });
   if (!old || mine.dps > old.dps) {
     all[key] = mine;
     const keys = Object.keys(all);
     if (keys.length > 300) keys.sort(function (a, b) { return all[a].at - all[b].at; }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
     setSetting('bests', all);
     saveBestCurve();
-    fightBest = { record: true, best: mine, previous: old };
-  } else fightBest = { record: false, best: old, previous: null };
+    fightBest = { record: true, best: mine, previous: old, old: oldText(ageOf(old, true)) };
+  } else fightBest = { record: false, best: old, previous: null, old: oldText(ageOf(old, true)) };
   showBest();
   return fightBest;
 }
@@ -789,8 +814,9 @@ function challengeResult() {
     Math.round(dps).toLocaleString('en-US') + ' DPS · ' + pct + '% of the sim (' + out.grade + ')' + (gearTag() ? ' · ' + gearName(config.gearMode) : '');
   if (challenge.drill) {
     const all = Object.assign({}, getSetting('drills')), old = all[challenge.id];
-    if (!old || pct > old.pct) { all[challenge.id] = Object.assign({ grade: out.grade, pct: pct, dps: Math.round(dps) }, gearTag() ? { g: gearTag() } : {}); setSetting('drills', all); out.record = true; extras.refreshDrills(); saveBestCurve(); }
+    if (!old || pct > old.pct) { all[challenge.id] = stampBest(Object.assign({ grade: out.grade, pct: pct, dps: Math.round(dps) }, gearTag() ? { g: gearTag() } : {})); setSetting('drills', all); out.record = true; extras.refreshDrills(); saveBestCurve(); }
     out.best = all[challenge.id];
+    out.old = out.record ? '' : oldText(ageOf(out.best, false));
     showBest();
   }
   // A lesson: its checks decide whether it is passed (and the next one opens).
@@ -961,6 +987,8 @@ function useSimResult() {
   if (next === simResult) return;
   simResult = next;
   hud.setSimAverage(next);
+  noteOldBest();
+  showBest();                                              // the sim's number tells whether your best is from other numbers
   noteProgressNow();                                       // a fight that ended before the sim's number was in
   saveHistory(false);
   if (panels.reviewOpen() && !panels.reviewStored() && combat.fightSeconds() > 0) showReview();   // the review was waiting for these numbers
@@ -1451,7 +1479,7 @@ function noteBossResult(pct, dps, grade) {
   if (fastMode) return [];
   const all = Object.assign({}, getSetting('bosses')), mine = Object.assign({}, all[challenge.id]);
   if (diedOf) return [];
-  if (!mine.best || pct > mine.best.pct) mine.best = { pct: pct, dps: Math.round(dps), grade: grade };
+  if (!mine.best || pct > mine.best.pct) mine.best = stampBest(Object.assign({ pct: pct, dps: Math.round(dps), grade: grade }, gearTag() ? { g: gearTag() } : {}));
   if (pct >= 100) mine.beat = true;
   all[challenge.id] = mine;
   setSetting('bosses', all);
@@ -1500,6 +1528,8 @@ function fillBosses() {
     const mine = (getSetting('bosses') || {})['boss:' + b.id], best = document.createElement('p');
     best.className = 'best';
     best.textContent = mine && mine.best ? 'Your best: ' + mine.best.pct + '% of the sim, ' + mine.best.dps.toLocaleString('en-US') + ' DPS' + (mine.beat ? ' · beaten' : '') : 'Not beaten yet';
+    const age = mine && mine.best ? whyOld(mine.best, { sim: 0, procs: mine.best.g === 'p1' || !mine.best.at }) : '';
+    if (age) { const tag = document.createElement('em'); tag.className = 'old'; tag.textContent = 'old'; best.title = oldText(age); best.append(' ', tag); }
     button.type = 'button';
     button.textContent = running ? 'Leave the lair' : 'Fight ' + b.name;
     button.addEventListener('click', function () { bossWindow.hidden = true; startChallenge(running ? null : bossChallenge(b.id)); });
@@ -1556,7 +1586,7 @@ function isField(node) { return node instanceof HTMLInputElement || node instanc
 const watcher = new MutationObserver(function (changes) {
   const opened = changes.filter(function (c) { return c.oldValue !== null && !c.target.hidden; }).map(function (c) { return c.target; });
   const win = opened.filter(function (o) { return WINDOWS.indexOf(o) >= 0; }).pop();
-  if (win) WINDOWS.forEach(function (w) { if (w !== win) w.hidden = true; });
+  if (win) { WINDOWS.forEach(function (w) { if (w !== win) w.hidden = true; }); hud.stopCapture(); }
   // The keyboard goes into what was opened, so that Tab goes through it - unless you are typing somewhere.
   const to = win || opened.pop(), at = document.activeElement;
   if (to && !to.contains(at) && !(isField(at) && !at.closest('[hidden]'))) to.focus({ preventScroll: true });
@@ -1655,7 +1685,11 @@ if (getSetting('resultsVersion') !== 2) { setSetting('bests', {}); setSetting('d
 const savedKeys = getSetting('keys');
 if (Array.isArray(savedKeys) && savedKeys.length === ACTION_CODES.length) keyCodes = savedKeys.slice();
 // Opened from a share link: its setup replaces the one saved in this browser (keys, names and switches stay yours).
-const shared = readLink();
+const SETUP = ['build', 'race', 'dummies', 'dummyHealth', 'fight', 'latency', 'buildCode', 'settingsCode', 'gearPreset'];
+function setupNow() { const s = {}; SETUP.forEach(function (k) { s[k] = clone(getSetting(k)); }); return s; }
+// With the build's own name where none was ever picked.
+function named(s) { return s.build === 'custom' ? s : Object.assign({}, s, { build: (buildByKey(s.build) || startingBuild()).key }); }
+const shared = readLink(), hadSetup = setupNow();
 if (shared) {
   if (shared.buildCode) { setSetting('buildCode', shared.buildCode); setSetting('build', 'custom'); }
   else if (shared.build && shared.build !== 'custom') setSetting('build', shared.build);
@@ -1667,6 +1701,17 @@ if (shared) {
   if (shared.fight) setSetting('settingsCode', shared.settingsCode || '');
   setSetting('gearPreset', shared.gear);                  // gear=p1 Phase 1 BiS, gear=max Max Pre-BiS; a link without gear= is Realistic Pre-BiS (made before Phase 1 BiS)
 }
+// Your own setup waits until you want it back (or say you do not). A second link opened in the meantime does not replace it.
+if (shared && !newPlayer && !getSetting('mySetup') && !sameSetup(named(hadSetup), named(setupNow()))) setSetting('mySetup', hadSetup);
+const linkTag = document.getElementById('linkTag');
+linkTag.hidden = !getSetting('mySetup');
+document.getElementById('linkBack').addEventListener('click', function () {
+  const mine = getSetting('mySetup') || {};
+  SETUP.forEach(function (k) { if (k in mine) setSetting(k, mine[k]); });
+  setSetting('mySetup', null);
+  window.location.reload();                                // everything is set up from what is kept, as on every visit
+});
+document.getElementById('linkKeep').addEventListener('click', function () { setSetting('mySetup', null); linkTag.hidden = true; });
 // A share link pasted into the address bar while the page is open only changes the part after the #: load it properly.
 window.addEventListener('hashchange', function () { if (/(^#|&)v=1(&|$)/.test(window.location.hash)) window.location.reload(); });
 if (readCustomBuild().length && getSetting('build') === 'custom') setSetting('build', null);   // a code that cannot be played here
@@ -1681,7 +1726,7 @@ panels.setImport(getSetting('buildCode'), getSetting('settingsCode'), [], false)
 hud.setRings(getSetting('rings'));
 hud.log('You enter the fel chamber.', 'proc');
 hud.log('Build: ' + character.build.short + '.');
-hud.log(isTouch ? 'Tap a spell to cast it. Hold a finger on a spell or a buff to read it.' : 'Cast with the keys on the action bar. Hover a spell or a buff to read it.');
+hud.log(isTouch ? 'Tap a spell to cast it. Hold a finger on a spell or a buff to read it.' : 'Cast with the keys on the action bar. Hover a spell or a buff to read it.', 'help');
 if (shared) {
   hud.log('Opened from a link: ' + character.build.short + ', ' + WL.RACES[character.raceKey].name + ', ' + targets + (targets > 1 ? ' dummies.' : ' dummy.'), 'proc');
   if (shared.challenge) {

@@ -112,7 +112,7 @@ export function createPanels(handlers) {
         });
       } else {
         line.appendChild(el('b', c.grade));
-        line.appendChild(el('span', c.name + ': ' + c.pct + '% of the sim.' + (c.record ? ' A new best.' : c.best ? ' Your best: ' + c.best.grade + ' (' + c.best.pct + '%).' : '')));
+        line.appendChild(el('span', c.name + ': ' + c.pct + '% of the sim.' + (c.record ? ' A new best.' : c.best ? ' Your best: ' + c.best.grade + ' (' + c.best.pct + '%).' + (c.old ? ' ' + c.old : '') : '')));
         const copy = el('button', 'Copy the result');
         copy.type = 'button';
         copy.addEventListener('click', function () { d.copy(c.line, copy); });
@@ -164,8 +164,8 @@ export function createPanels(handlers) {
     // Your best in this very fight (same build, race, dummies and fight options), outside challenges.
     if (d.best) {
       const b = d.best;
-      body.appendChild(el('p', b.record ? (b.previous ? 'A new best for this fight. Before: ' + whole(b.previous.dps) + ' DPS.' : 'Your first result for this fight: it is your best for now.')
-        : 'Your best in this fight: ' + whole(b.best.dps) + ' DPS' + (b.best.pct ? ' (' + b.best.pct + '% of the sim).' : '.'), 'best-line' + (b.record ? ' record' : '')));
+      body.appendChild(el('p', b.record ? (b.previous ? 'A new best for this fight. Before: ' + whole(b.previous.dps) + ' DPS.' + (b.old ? ' ' + b.old : '') : 'Your first result for this fight: it is your best for now.')
+        : 'Your best in this fight: ' + whole(b.best.dps) + ' DPS' + (b.best.pct ? ' (' + b.best.pct + '% of the sim).' : '.') + (b.old ? ' ' + b.old : ''), 'best-line' + (b.record ? ' record' : '')));
     }
 
     // Damage over time: you against the sim's average fight, and faintly the sim's highest fight (the top of its spread).

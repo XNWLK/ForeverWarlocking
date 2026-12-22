@@ -2,11 +2,13 @@
 //   - the rotation panel (what the sim plays), the race against the sim, mistake callouts;
 //   - the character, talents and buffs sheets - read-only, because all of it comes from the Warlock SIM - and the gear
 //     choice (Phase 1 BiS, Realistic or Max Pre-BiS, all three the sim's own lists);
-//   - latency, fight presets, the volume, a link to share, and copying the combat log.
+//   - latency, fight presets, the volume, a link to share, and copying the combat log;
+//   - the first steps: the panel on the left that somebody new sees by itself (not on touch screens).
 // Challenges (today's fight, drills, scripted encounters and the seeded fight), Lessons and Progress have windows of
 // their own, opened by the buttons on the left.
 // The rules of the fight are not in here: this file only shows things and tells main.js what was chosen.
-import { getSetting, setSetting } from './settings.js';
+import { getSetting, setSetting, newPlayer } from './settings.js';
+import { isTouch } from './touch.js';
 import { setTip } from './tooltip.js';
 import { actionSpells } from './combat.js';
 import { ENCOUNTERS, simFight } from './encounter.js';
@@ -14,6 +16,7 @@ import { ROBES } from './warlock.js';
 import { lessonsFor } from './lessons.js';
 import { drawProgress } from './progress.js';
 import { BOSSES, bossChallenge } from './bosses.js';
+import { whyOld, oldText } from './bests.js';
 
 // Drills: short fights with one thing to practise. They do not change your saved fight settings.
 export const DRILLS = [
@@ -145,7 +148,7 @@ export function createExtras(WL, handlers) {
   function show() { return Object.assign({}, SHOW_DEFAULT, getSetting('show') || {}); }
 
   // ---------- the switches ----------
-  const rotationPanel = byId('rotationPanel'), race = byId('race');
+  const rotationPanel = byId('rotationPanel'), race = byId('race'), firstHint = byId('firstHelpHint');
   const switches = { rotation: byId('swRotation'), race: byId('swRace'), callouts: byId('swCallouts'), dotBars: byId('swDotBars'), hint: byId('swHint'), opener: byId('swOpener'),
                     ghost: byId('swGhost'), alerts: byId('swAlerts') };
   function applyShow() {
@@ -153,6 +156,9 @@ export function createExtras(WL, handlers) {
     Object.keys(switches).forEach(function (k) { switches[k].checked = !!s[k]; });
     rotationPanel.hidden = !s.rotation;
     race.hidden = !s.race;
+    firstHint.textContent = s.hint ? 'Hide the sim\'s next cast' : 'Show the sim\'s next cast';
+    firstHint.classList.toggle('on', !!s.hint);
+    firstHint.setAttribute('aria-pressed', String(!!s.hint));
     document.documentElement.classList.toggle('alerts', !!s.alerts);   // the strong glow on a button whose proc is up
   }
   Object.keys(switches).forEach(function (k) {
@@ -378,6 +384,11 @@ export function createExtras(WL, handlers) {
   // Challenges have a window of their own (the gold button at the top): a card per drill with your best, and the
   // seeded fight.
   const challengeWindow = byId('challenges'), challengeButton = byId('btnChallenges'), cards = {};
+  // The mark on a best from before the numbers changed (js/bests.js), with the reason to read on it.
+  function oldMark(line, why) {
+    line.title = oldText(why);
+    if (why) line.append(' ', el('em', 'old', 'old'));
+  }
   function best(id) { const all = getSetting('drills') || {}; return all[id] || null; }
   // What main.js gets for a card: the drill itself, or an encounter with its script and the even fight the sim plays.
   function asChallenge(d) {
@@ -407,6 +418,7 @@ export function createExtras(WL, handlers) {
       const b = best(d.id), running = !!challenge && challenge.id === d.id;
       card.grade.textContent = b ? b.grade : '';
       card.record.textContent = b ? 'Your best: ' + b.pct + '% of the sim, ' + whole(b.dps) + ' DPS' : 'Not played yet';
+      oldMark(card.record, whyOld(b, { sim: 0, procs: !!b && b.g === 'p1' }));
       card.button.textContent = running ? 'End' : b ? 'Play again' : 'Start';
       card.box.classList.toggle('on', running);
     });
@@ -506,6 +518,35 @@ export function createExtras(WL, handlers) {
   }
   byId('btnLessons').addEventListener('click', function () { byId('btnLessons').blur(); fillLessons(); lessonWindow.hidden = !lessonWindow.hidden; });
   byId('lessonsClose').addEventListener('click', function () { lessonWindow.hidden = true; });
+
+  // ---------- the first steps ----------
+  // Shown by itself to somebody new, and on every visit after that until one of its buttons was pressed. It takes no
+  // keys and is not one of the windows (js/main.js): the fight goes on beside it.
+  const firstHelp = byId('firstHelp'), firstMove = byId('firstHelpMove'), firstTarget = byId('firstHelpTarget');
+  let firstKeys = '';                                      // the keys it names now
+  function fillFirstHelp() {
+    const key = handlers.keyName, aimed = !!character && character.targets > 1;
+    const now = ['forward', 'back', 'turnLeft', 'turnRight', 'strafeLeft', 'strafeRight', 'nextTarget'].map(key).concat(String(aimed)).join('|');
+    if (now === firstKeys) return;
+    firstKeys = now;
+    function both(a, b, none) { return [key(a), key(b)].filter(Boolean).join(' and ') || none; }
+    const side = both('strafeLeft', 'strafeRight', '');
+    firstMove.textContent = ''; firstTarget.textContent = '';
+    firstMove.append(el('b', 'Walk'), ' with ' + both('forward', 'back', 'the up and down arrows') + ', turn with ' + both('turnLeft', 'turnRight', 'the left and right arrows') +
+      (side ? ', step sideways with ' + side : '') + '. Or hold the right mouse button and turn with the mouse.');
+    firstTarget.append(el('b', 'Another target:'), ' ' + (key('nextTarget') ? 'press ' + key('nextTarget') + ' or ' : '') + 'click it.');
+    firstTarget.hidden = !aimed;
+  }
+  function firstSeen() { if (getSetting('firstHelp') !== 'seen') setSetting('firstHelp', 'seen'); }
+  function closeFirstHelp() { firstHelp.hidden = true; firstSeen(); }
+  firstHint.addEventListener('click', function () { firstHint.blur(); switches.hint.click(); firstSeen(); });   // the switch in the bar on the right does it
+  byId('firstHelpLessons').addEventListener('click', function () { byId('firstHelpLessons').blur(); closeFirstHelp(); fillLessons(); lessonWindow.hidden = false; });
+  byId('firstHelpClose').addEventListener('click', function () { byId('firstHelpClose').blur(); closeFirstHelp(); });
+  byId('btnFirstHelp').addEventListener('click', function () { byId('btnFirstHelp').blur(); fillFirstHelp(); firstHelp.hidden = false; });
+  if (!isTouch && getSetting('firstHelp') !== 'seen' && (newPlayer || getSetting('firstHelp') === 'open')) {
+    setSetting('firstHelp', 'open');
+    firstHelp.hidden = false;
+  }
 
   // ---------- progress ----------
   const progressWindow = byId('progressWin');
@@ -721,6 +762,7 @@ export function createExtras(WL, handlers) {
       const s = show();
       if (s.callouts && character) watchFight(combat, now);
       if (s.race) showRace(combat, sim, best);
+      if (!firstHelp.hidden) fillFirstHelp();              // its keys follow the Keybinds panel and the keyboard's own letters
     },
     // An event from the casting rules (only what the callouts need to know).
     event: function (e, combat) { if (e.type === 'consume') watch.consumed[e.key + e.target] = combat.state.t; },

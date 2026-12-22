@@ -2284,6 +2284,7 @@ export function createCombat(opts) {
     cancel: function () { if (!S.over) interrupt('cancelled'); queued = null; },
     castTime: castTime, gcd: gcd, cost: effectiveCost, selfTick: selfTick, buff: buff, debuff: debuff, dotLeft: dotLeft, ready: ready,
     alive: alive, havocOn: havocOn, eurekaUp: eurekaUp, executePhase: executePhase,
+    hasItemProcs: PRC.length + IFX.length > 0,             // gear with effects of its own that go off by chance
     timed: timed, duration: linear, endless: endless, stop: stop, boss: BOSS, injure: injure, taken: taken, heal: heal, raidHurt: raidHurt,
     // A boss fight's shield (map null = gone) and curse (1 = gone); nothing else calls these.
     setImmune: function (ti, map) { if (!BOSS) return; IMM = IMM || {}; if (map) IMM[ti] = map; else delete IMM[ti]; },

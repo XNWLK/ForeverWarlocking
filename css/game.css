@@ -149,6 +149,15 @@ button.wide { display: block; width: 100%; margin-top: 8px; }
 .rotation li::before { content: counter(step); flex: none; width: 12px; text-align: right; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .rotation li img, .rotation li .no-icon { flex: none; width: 18px; height: 18px; border-radius: 4px; }
 
+/* The first steps, in the rotation panel's place: between Bosses and the combat log at 1280 x 720. With the rotation
+   panel open they stand beside it, narrow enough to end where the left one of three dummies stands. */
+#firstHelp { position: absolute; left: 14px; top: 142px; z-index: 1; width: 270px; display: grid; gap: 7px; font-size: 12px; border-color: var(--line-bright); }
+#rotationPanel:not([hidden]) + #firstHelp { left: 292px; width: 216px; }
+#firstHelp h2, #firstHelp p { margin: 0; }
+#firstHelp p b { color: var(--gold); font-weight: 600; }
+#firstHelp .buttons button { flex: auto; }
+.touch #btnFirstHelp { display: none; }                    /* a phone has a note of its own (#touchHelp) */
+
 #topCentre { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; }
 .boss-frame { display: grid; gap: 3px; width: 280px; padding: 6px 10px 7px; text-align: left; background: var(--glass); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .boss-frame:hover { border-color: var(--line-bright); }
@@ -344,6 +353,8 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .log { position: absolute; left: 14px; bottom: 14px; width: 270px; height: 196px; display: flex; flex-direction: column; background: rgba(20, 11, 30, 0.5); border-color: transparent; }
 .log ol { list-style: none; margin: 0; padding: 0; flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; font-size: 12px; color: var(--ink-dim); }
 .log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log li.help { white-space: normal; }                      /* tells you how to do something: read in full; the oldest lines make room at the top */
+.log ol:has(li.help) li { flex: none; }
 .log li.note { color: var(--ink); }
 .log li.crit { color: var(--gold); }
 .log li.miss { color: #8f869f; }
@@ -495,6 +506,7 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .tl-aura.fire i { background: rgba(230, 120, 50, 0.85); }
 .tl-aura i.clip, .tl-aura.fire i.clip { top: 0; height: 13px; border-radius: 1px; background: #ff5b4f; z-index: 1; }
 .best-line { margin: 4px 0 0; font-size: 12px; color: var(--ink-dim); }
+em.old { padding: 0 5px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink-dim); font-size: 10px; font-style: normal; font-weight: 400; cursor: help; }
 .best-line.record { color: var(--gold); font-weight: 600; }
 .challenge-line button { flex: none; }
 /* The graph and the challenge line in the review. */

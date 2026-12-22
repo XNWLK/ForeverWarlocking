@@ -13,12 +13,14 @@ const DEFAULTS = {
   bests: {},                           // your best result per fight you set up yourself: { fight: { dps, pct, at } }
   volume: 0.6,                         // how loud the sounds are, 0 to 1
   touchHelp: false,                    // the note about touch controls was shown (touch screens only)
+  firstHelp: '',                       // the first steps (not on touch screens): 'open' = shown and not closed yet, 'seen' = closed
   pullSeconds: 5,                      // how long the pull timer counts down
   resultsVersion: 0,                   // bests and drill grades start over when the way they are measured changes
   robe: 'violet', robesSeen: null,     // the robe you wear, and the robes you were already told you earned
   bosses: {},                          // per boss fight: { best: { pct, dps, grade } (a run you lived through), beat: true once you had 100% of the sim }
   demonLook: 'usual', rewardsSeen: [], // the Succubus's look (a boss reward), and the rewards you were already told about
   uiScale: 1, colorBlind: false,       // the interface's size (0.8 to 1.4), and colours that do not lean on red against green
+  mySetup: null,                       // your own setup while one from a share link is in use: { build, race, dummies, dummyHealth, fight, latency, buildCode, settingsCode, gearPreset }
   gearPreset: 'p1Bis'                  // the gear every build wears: 'p1Bis' (Phase 1 BiS, the default) | 'preBis' (Realistic Pre-BiS) | 'maxBis' (Max Pre-BiS); an imported code with gear of its own wins
 };
 
@@ -40,6 +42,15 @@ const first = onDisk(STORE_KEY);
 let saved = parse(first);
 let base = parse(first);                                   // what was there when this tab last looked: tells its own changes from the other tab's
 const unwritten = {};                                      // changed here, but the browser refused to keep it (yet)
+
+// Somebody new here: nothing of theirs was kept when the page opened (no choice, no best, no lesson, no name, no fight).
+// Looked at once, before this visit keeps anything (a share link's setup, say). What the page writes by itself on every
+// first visit (resultsVersion, empty lists) does not count.
+export const newPlayer = (function () {
+  function filled(v) { return v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length); }
+  return !Object.keys(saved).some(function (k) { return k !== 'resultsVersion' && k !== 'firstHelp' && filled(saved[k]); }) &&
+    !['names', 'history', 'progress'].some(function (name) { return filled(parse(onDisk(STORE_KEY.replace('settings', name)))); });
+})();
 
 // Mine and theirs, both grown out of `was`: an entry I did not touch is theirs, one I changed (or took out) is mine.
 function merge(was, mine, theirs, levels) {

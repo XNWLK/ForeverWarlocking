@@ -290,14 +290,26 @@ export function createHud(WL, handlers) {
     button.textContent = code ? labelFor(code) : 'none';
     if (!code) button.className = 'unset';
     button.addEventListener('click', function () {
-      if (capture) showBinds();
-      capture = { id: id, button: button };
+      stopCapture();
+      capture = { id: id, button: button, text: button.textContent, look: button.className };
       button.textContent = 'press it';
       button.className = 'waiting';
       button.blur();
     });
     row.append(label, button);
     holder.appendChild(row);
+  }
+  // No longer waiting for a key: the button shows the old one again.
+  function stopCapture() {
+    if (!capture) return;
+    capture.button.textContent = capture.text;
+    capture.button.className = capture.look;
+    capture = null;
+  }
+  // Once closed (or a window opened over it: js/main.js), the Keybinds panel no longer waits: the next key is a key of the game again.
+  function captured() {
+    if (capture && (panels.keys.hidden || !capture.button.isConnected)) stopCapture();
+    return capture;
   }
   function showBinds() {
     capture = null;
@@ -335,7 +347,7 @@ export function createHud(WL, handlers) {
   byId('editReset').addEventListener('click', function () { handlers.onBarReset(); });
   window.addEventListener('keydown', function (e) {       // a key press that is meant as a new key, not as an action
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (capture) {                                         // the Keybinds panel is waiting for a key
+    if (captured()) {                                      // the Keybinds panel is waiting for a key
       e.preventDefault();
       e.stopImmediatePropagation();
       if (isModifier(e.code)) return;                      // Shift, Ctrl or Alt held: the key that follows is the one
@@ -355,7 +367,7 @@ export function createHud(WL, handlers) {
     handlers.onRebind(slot, keyCombo(e));
   }, true);
   // The same for a mouse button (middle, or a thumb button) and for the wheel with a modifier held.
-  function waiting() { return capture ? capture.id : editing && picked >= 0 ? picked : null; }
+  function waiting() { return captured() ? capture.id : editing && picked >= 0 ? picked : null; }
   function take(e, combo) {
     const id = waiting();
     if (id === null || !combo) return;
@@ -364,7 +376,10 @@ export function createHud(WL, handlers) {
     if (capture) capture = null; else { slots[picked].button.classList.remove('picked'); picked = -1; }
     handlers.onRebind(id, combo);
   }
-  window.addEventListener('mousedown', function (e) { take(e, mouseCombo(e)); }, true);
+  window.addEventListener('mousedown', function (e) {
+    if (e.button === 0 && capture && e.target !== capture.button) stopCapture();   // a click anywhere else: you changed your mind
+    take(e, mouseCombo(e));
+  }, true);
   window.addEventListener('wheel', function (e) { take(e, wheelCombo(e)); }, { capture: true, passive: false });
   el.petAttack.addEventListener('click', function () { el.petAttack.blur(); handlers.onPet('attack'); });
   el.petFollow.addEventListener('click', function () { el.petFollow.blur(); handlers.onPet('follow'); });
@@ -779,10 +794,12 @@ export function createHud(WL, handlers) {
     });
   }
   // Your best in the fight that is set up now (text, or '' when there is none yet).
-  function setBest(text, hint) {
+  // old: why it no longer compares (js/bests.js), or ''.
+  function setBest(text, hint, old) {
     const dd = byId('meterBest');
     dd.textContent = text || '–';
-    dd.title = hint || '';
+    if (old) { const tag = document.createElement('em'); tag.className = 'old'; tag.textContent = 'old'; dd.append(' ', tag); }
+    dd.title = (hint || '') + (old ? '. ' + old : '');
     delete dd.dataset.tip;
   }
 
@@ -914,13 +931,13 @@ export function createHud(WL, handlers) {
       if (!e.last) { log(dummy + ' dies.', 'crit'); return; }
       log((e.died ? 'You died. ' : e.stopped ? 'You end the fight. ' : e.timed ? 'Time is up. ' : dummy + ' dies. ') + whole(e.total) + ' damage in ' + e.seconds.toFixed(1) + ' s: ' + whole(e.dps) + ' DPS.', 'crit');
       if (simAverage) log('The sim averages ' + whole(simAverage.dps) + ' DPS here. You: ' + Math.round(100 * e.dps / simAverage.dps) + '%.', 'proc');
-      log('Reset starts a new fight. "Review the fight" shows where the time went.');
+      log('Reset starts a new fight. "Review the fight" shows where the time went.', 'help');
     }
   }
 
   return {
     log: log, render: render, event: event, setCharacter: setCharacter, setRings: setRings, showError: showError,
-    setSimAverage: setSimAverage, floatFor: floatFor, floats: function (now) { clock = now; moveFloats(now); }, setSound: setSound, setHint: setHint, setBest: setBest, setPull: setPull,
+    setSimAverage: setSimAverage, floatFor: floatFor, floats: function (now) { clock = now; moveFloats(now); }, setSound: setSound, setHint: setHint, setBest: setBest, stopCapture: stopCapture, setPull: setPull,
     labelFor: labelFor, tipFor: function (key) { return tipOf(key); }, setEditing: setEditing,
     setScale: function (value) { scale = Math.max(0.8, Math.min(1.4, Number(value) || 1)); fit(); },
     // labels: what to press on a controller for each slot (an array), or null to show the keys again.
