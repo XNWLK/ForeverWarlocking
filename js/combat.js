@@ -613,7 +613,7 @@ export function createCombat(opts) {
       if (crit) amount *= e.critMult;
       deal(key, amount, crit, true, ti);
     }
-    if (REV && !rvc && first === false && !S.over) revRoll(false);   // one trigger roll per tick (v214), only if its first landed hit did not crit (v217)
+    if (REV && !rvc && first === false && !S.over) revRoll(false, s);   // one trigger roll per tick (v214), only if its first landed hit did not crit (v217)
     if (s.selfDamage && !S.over) { const hurtYou = selfTick(key); loseHealth(hurtYou); petLink(hurtYou); emit({ type: 'selfHit', key: key, amount: hurtYou }); }
   }
 
@@ -655,7 +655,7 @@ export function createCombat(opts) {
     // Revelation (sim v209, its round 243; any target): taken at the cast, it adds its crit here; a hit that took
     // none and does not crit may give it.
     const crit = R.crit() * 100 < e.critPct + (rev ? REV.fx.proc.pct : 0) + trCrit(key, ti) + lowCrit(ti);
-    if (REV && !rev) revRoll(crit);
+    if (REV && !rev) revRoll(crit, s);
     if (crit) amount *= e.critMult;
     deal(key, amount, crit, false, ti);
     if (crit && ti === 1) trCritDone();                                // Weakness Analyzer ends on a direct crit
@@ -1319,6 +1319,7 @@ export function createCombat(opts) {
     const crit = R.crit() * 100 < stats.critPct + lowCrit(ti);
     if (crit) amt *= cb.critMultiplier;
     deal(key, amt, crit, false, ti, look);
+    if (REV && u.rollsRev && !S.over) revRoll(crit);                   // sim v292 (its round 387)
   }
   // Sim v252 (its Phase 1 BiS lists): proc trinkets that hit (kind 'dmg': Prism of Duality), as the engine's trOnCast /
   // trOnLandX / trOnCurse. Chance: WL.procChancePct (ppm on the landing cast's cast time landCT, at least minCast; a channel
@@ -1372,6 +1373,7 @@ export function createCombat(opts) {
       if (crit) amt *= cb.critMultiplier;
       if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only (after the dice)
       deal(key, amt, crit, false, ti, look);
+      if (REV && p.rollsRev && !S.over) revRoll(crit);                 // sim v292 (its round 387)
     });
   }
   // The engine's trSwing (sim v251: Book of the Dead's Summoned Skeleton): its own one-roll table on R.proc (miss, dodge,
@@ -1401,8 +1403,10 @@ export function createCombat(opts) {
   //    tick rolls the trigger once (not per target), after its targets, when one of them took a landed hit that did not
   //    crit; a tick that took it never rolls. No channel holds it any more (v209-v213: every tick crit until it ended).
   function revUp() { return revUntil > S.t + EPS; }                  // is it up now
-  function revRoll(crit) {                                           // a landed direct hit / an area tick
-    if (crit || R.proc() * 100 >= WL.revelationChancePct(cb, stats.critPct)) return;
+  //  * Sim v292 (its round 387): the chance x WL.spellLevelShare of the spell (a low rank rolls less, Rank 2 Shadow Bolt never),
+  //    and the hit of an item with proc.rollsRev that does not crit rolls it too (no spell given: the whole chance).
+  function revRoll(crit, s) {                                        // a landed direct hit / an area tick of spell s / an item's hit
+    if (crit || R.proc() * 100 >= WL.revelationChancePct(cb, stats.critPct) * WL.spellLevelShare(s)) return;
     revUntil = S.t + REV.fx.proc.duration;
     emit({ type: 'used', name: REV.fx.name, proc: true });
   }

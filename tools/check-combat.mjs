@@ -57,6 +57,12 @@ const SCENES = [
   // Hellfire's area ticks (one roll per tick, sim v214). Plain and page bases only (the max base would be the same).
   { name: 'Revelation', targets: 1, seeds: [21], revelation: true, bases: ['plain', 'page'] },
   { name: 'Revelation, 2 targets, Hellfire', targets: 2, seeds: [22], filler: 'hellfire', revelation: true, bases: ['plain', 'page'] },
+  // Sim v292: the chance follows the spell's level (ranks of level 28 to 48 roll at a share of it), and item hits roll it too
+  // (rollsRev: Prism of Duality with Soulrip Staff, then with Blade of Eternal Darkness on several targets).
+  { name: 'Revelation, lower ranks', targets: 1, seeds: [48], revelation: true, bases: ['plain', 'page'],
+    ranks: { shadowBolt: 7, immolate: 5, searingPain: 4, incinerate: 1, conflagrate: 3, soulFire: 1 } },
+  { name: 'Revelation from item hits', targets: 1, seeds: [49, 50], revelation: { mainHand: { id: 278229 }, trinket1: { id: 278304 } }, bases: ['plain', 'page'] },
+  { name: 'Revelation from item hits, 3 targets', targets: 3, seeds: [51], revelation: { mainHand: { id: 17780 }, trinket1: { id: 278304 } }, bases: ['plain', 'page'] },
   // Sim v238: spell ranks per build (build.ranks; the ready builds use "Highest", an imported build code can pick others),
   // with a Nightfall rank of Shadow Bolt below its filler rank (table.shadowBolt.nf: the bolt cast under Shadow Trance).
   { name: 'lower spell ranks, Nightfall rank 5', targets: 1, seeds: [23], bases: ['plain', 'page'],
@@ -171,7 +177,7 @@ for (const scene of SCENES) {
         if (scene.setup) scene.setup(cfg);
         if (scene.revelation) {                            // own gear: a staff with Revelation (8217), no Pre-BiS list
           cfg.gearMode = null;
-          cfg.gearBuilder = { on: true, slots: { mainHand: { id: 13937 } }, enchants: { mainHand: { id: 8217 } }, manual: {} };
+          cfg.gearBuilder = { on: true, slots: scene.revelation === true ? { mainHand: { id: 13937 } } : JSON.parse(JSON.stringify(scene.revelation)), enchants: { mainHand: { id: 8217 } }, manual: {} };
         }
         // The game's timed fight (precast scenes) expects its own end; the check's clock reads fight.duration (180 s), as the
         // engine does (sim v234: a cooldown that would lose by waiting for Doom).

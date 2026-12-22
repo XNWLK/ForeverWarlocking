@@ -11,6 +11,11 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   and in the last 12 seconds, else Rank 2, which is faster and costs next to nothing. Both are on your bar, on 3 and 4 with
   the usual keys, and each says its rank. It hardly ever needs Life Tap now. The longer the fight, the more it gains.
 - The sim's next cast says Life Tap when you are short of mana for Bane of Havoc.
+- Numbers and gear as in the sim (v292): Prism of Duality goes off more often (2.6 times a minute, it was 2). Both Incinerate
+  builds wear the new Arcanum of Rapidity (1% haste) on the head in Phase 1 BiS, and Shadow Demo wears Spell Power +30
+  instead of Revelation in Realistic Pre-BiS.
+- Revelation (only in imported gear now): low ranks give it less often, Rank 2 Shadow Bolt never does, and hits from Prism of
+  Duality, Soulrip Staff, Blade of Eternal Darkness and Left Tusk of Umbrinoth can.
 - Hovering a spell of a lower rank (Shadow Demo's Rank 2 Shadow Bolt, or an imported build's ranks) says what it does. The
   description was missing.
 - Item procs (Soulrip Staff, Prism of Duality) work in every fight. After a Reset or the pull timer they hardly went off
