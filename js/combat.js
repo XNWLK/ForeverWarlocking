@@ -2319,6 +2319,17 @@ export function createCombat(opts) {
   };
 }
 
+// What a spell of a lower rank does, in the words of the game's own texts: the game data here has those only for the highest
+// ranks (WL.SPELL_TEXT). s: the spell as the build casts it (combat.spells). '' when there is nothing to say.
+export function rankText(s) {
+  const num = function (x) { return String(+x.toFixed(1)); }, of = function (c) { return c ? ' (+' + num(100 * c) + '% of Spell Power)' : ''; };
+  const school = s.school === 'fire' ? ' Fire' : s.school === 'shadow' ? ' Shadow' : '';
+  if (s.manaBase != null) return 'Converts ' + s.healthCost + ' health plus your Spirit into ' + s.manaBase + ' mana plus your Spirit.';
+  const hit = s.base != null ? num(s.base) + school + ' damage' + of(s.coef) : '';
+  const tick = s.tickBase != null ? num(s.tickBase) + school + ' damage' + of(s.tickCoef) + ' every ' + (s.tickEvery === 1 ? 'second' : num(s.tickEvery) + ' sec') + (s.duration ? ' for ' + s.duration + ' sec' : '') : '';
+  return hit || tick ? 'Causes ' + hit + (hit && tick ? ', then ' : '') + tick + '.' : '';
+}
+
 // Which spells of a build's priority list go on the action bar (the keys of this table are the priority actions).
 export const ACTION_SPELLS = {
   deathCoilFinisher: ['deathCoil'], deathCoil: ['deathCoil'],

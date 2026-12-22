@@ -47,7 +47,7 @@ registerHooks({
     ? { format: 'module', shortCircuit: true, source: [...names].map(n => 'export const ' + n + ' = globalThis.THREE_STAND_IN.' + n + ';').join('\n') } : next(url, context)
 });
 
-const { createCombat, QUEUE_WINDOW, actionBarFor, bookSpells } = await js('combat.js');
+const { createCombat, QUEUE_WINDOW, actionBarFor, bookSpells, rankText } = await js('combat.js');
 const { ENCOUNTERS, createEncounter } = await js('encounter.js');
 const { whyOld, oldText } = await js('bests.js');
 const { bossChallenge, makeBossFight } = await js('bosses.js');
@@ -456,6 +456,14 @@ attempt('two Shadow Bolts', () => {
   const next = (mana, left) => { c.state.mana = c.stats.maxMana * mana; const w = c.simWould(left); return w && w.key; };
   const seen = [next(0.9, 100), next(0.3, 100), next(0.3, 10)];
   check(seen.join() === 'shadowBoltMax,shadowBolt,shadowBoltMax', 'the sim\'s next cast: ' + seen.join());
+});
+// The game data has no text for most lower ranks: the tooltip makes one from the numbers.
+attempt('texts of lower ranks', () => {
+  Object.keys(WL.SPELL_RANKS).forEach(k => WL.SPELL_RANKS[k].forEach(r => {
+    if (WL.SPELL_TEXT[r.id]) return;
+    const b = Object.assign(copy(demo), { ranks: { [k]: r.rank } }), s = WL.spellsFor(settings({}), b)[k], text = rankText(s);
+    check(text.length > 20 && /\d/.test(text) && !/undefined|NaN|null/.test(text), k + ' Rank ' + r.rank + ': "' + text + '"');
+  }));
 });
 // Bane of Havoc without the mana for it: a Life Tap first (sim v289).
 attempt('Bane of Havoc needs its mana', () => {

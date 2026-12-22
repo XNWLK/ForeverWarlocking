@@ -5,6 +5,7 @@ import { parseHealth } from './settings.js';
 import { setTip, initTips, refreshTips } from './tooltip.js';
 import { keyCombo, mouseCombo, wheelCombo, comboLabel, isModifier } from './keys.js';
 import { isTouch } from './touch.js';
+import { rankText } from './combat.js';
 
 export const ACTION_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'KeyR', 'KeyF', 'KeyT', 'KeyG', 'KeyC', 'KeyV', 'KeyB'];
 const LOG_LINES = 9;
@@ -533,13 +534,13 @@ export function createHud(WL, handlers) {
     if (s.threatMult && lastCombat) notes.push('Causes ' + (Math.round(lastCombat.threatMult(key) * 100) / 100) + ' times its damage as threat.');
     if (e.radius) notes.push('Hits every dummy within ' + e.radius + ' yd of ' + (e.range ? 'your target.' : 'you.'));
     notes.push(keyLine);
-    return { title: s.name, right: s.rank && !/ \(Rank \d+\)$/.test(s.name) ? 'Rank ' + s.rank : '', rows: rows, text: spellText(s.id), notes: notes };
+    return { title: s.name, right: s.rank && !/ \(Rank \d+\)$/.test(s.name) ? 'Rank ' + s.rank : '', rows: rows, text: spellText(s.id) || rankText(s), notes: notes };
   }
 
   // What a buff or debuff says: by its key. Texts from the game's data where they describe the effect itself.
   function auraText(key) {
     const c = character;
-    if (c.spells[key]) return spellText(c.spells[key].id);
+    if (c.spells[key]) return spellText(c.spells[key].id) || rankText(c.spells[key]);
     if (key === 'coe') return c.spells.curseOfElements ? spellText(c.spells.curseOfElements.id) : '';
     if (key === 'coex') return (c.spells.curseOfExhaustion ? spellText(c.spells.curseOfExhaustion.id) : '') || 'Slows the target. It changes no damage.';
     if (key === 'soulHarvest') {
