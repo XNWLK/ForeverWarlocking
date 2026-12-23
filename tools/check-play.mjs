@@ -466,6 +466,21 @@ attempt('texts of lower ranks', () => {
   }));
 });
 // Bane of Havoc without the mana for it: a Life Tap first (sim v289).
+attempt('area effects of items', () => {                          // sim v294: every enemy that is near enough and still stands
+  const cfg = settings({}); cfg.gearMode = null;
+  cfg.gearBuilder = { on: true, slots: { back: { id: 14134 }, mainHand: { id: 10844 } }, enchants: {}, manual: {} };
+  const hits = (distances, dead) => {
+    const log = [], ctx = { moving: false, distances: distances }, c = setUp(demo, 'orc', cfg, { targets: 3, endless: true, log: log });
+    c.update(0, ctx); c.press('corruption', ctx);
+    if (dead) c.state.targets[dead].dead = true;
+    for (let t = 0.5; t < 40; t += 0.5) { const w = c.simWould(Infinity); if (w && w.key) c.press(w.key, ctx); c.update(t, ctx); }   // by the list: it uses the item
+    const shots = log.filter(e => e.name === 'Cloak of Fire' && (e.type === 'hit' || e.type === 'miss'));
+    return [1, 2, 3].map(i => shots.filter(e => e.target === i).length).join();
+  };
+  check(hits([0, 5, 5, 5]) === '3,3,3', 'Cloak of Fire on three near dummies: ' + hits([0, 5, 5, 5]));
+  check(hits([0, 5, 25, 9]) === '3,0,3', 'Cloak of Fire with one dummy 25 yards away: ' + hits([0, 5, 25, 9]));
+  check(hits([0, 5, 5, 5], 2) === '3,0,3', 'Cloak of Fire with a dead dummy: ' + hits([0, 5, 5, 5], 2));
+});
 attempt('Bane of Havoc needs its mana', () => {
   const b = WL.BUILDS.filter(x => x.talents.baneOfHavoc)[0];
   check(!!b, 'no build with Bane of Havoc');

@@ -259,7 +259,7 @@ export function createCombat(opts) {
     events = []; order = 0; inst = 0; queued = null; resCache = {};
     // The item procs' own cooldowns belong to the fight too: the clock starts at 0 again, so one left over would keep the item
     // silent until the new fight is as old as the last one was (and would shift the proc dice of a seeded fight).
-    PRC.forEach(function (x) { x.icdUntil = -Infinity; }); IFX.forEach(function (x) { x.icdUntil = -1; });
+    PRC.forEach(function (x) { x.icdUntil = -Infinity; }); IFX.forEach(function (x) { x.icdUntil = -1; x.leech = {}; });
     actOpen = ACT_POL === 'pull'; doomSeen = false;                  // each fight's cooldowns wait for its own opener / Doom
     Object.keys(trUntil).forEach(function (k) { delete trUntil[k]; }); revUntil = -1;   // no trinket buff or Revelation carried over
     P = makePet(build.pet);
@@ -297,9 +297,11 @@ export function createCombat(opts) {
   // Sim v238: the table entry a cast of `key` started now uses - the Nightfall rank's for a Shadow Bolt under Shadow
   // Trance (when the build picked another rank for it, table.shadowBolt.nf), else the spell's own.
   function ent(key) { const e = table[key]; return e.nf !== undefined && buff('shadowTrance') ? e.nf : e; }
+  // Sim v294 (its round 390): Eureka!'s and Cataclysm's cost cuts add up (20% together; 0.9 x 0.9 before).
+  function eurekaCost(key, pct) { const red = ent(key).costRed || 0; return (1 - red - pct / 100) / (1 - red); }
   function effectiveCost(key) {
     let c = ent(key).cost;
-    if (eurekaAt(key, finishesAt(key))) c *= 1 - EUREKA.costRedPct / 100;   // Eureka!: when the spell will finish inside it
+    if (eurekaAt(key, finishesAt(key))) c *= eurekaCost(key, EUREKA.costRedPct);   // Eureka!: when the spell will finish inside it
     return c;
   }
   // A precast gets no such room: mana does not regenerate into it before the fight (Xn, 2026-10-07; as in the engine).
@@ -402,6 +404,12 @@ export function createCombat(opts) {
   function eurekaTick(key, periodic) { return periodic && SPELLS[key].kind === 'channel' && eurekaAt(key, S.t) ? eurekaMult(key, true) : 1; }
   function finishesAt(key) { return S.t + (SPELLS[key].kind === 'channel' ? 0 : castTime(key)); }   // a channel counts from its start
   function addOp0(key, pct) { const g = (table[key] && table[key].op0) || 0; return (1 + g + pct / 100) / (1 + g); }
+  // Sim v294 (its round 390): Decimation (Shadow Bolt, Searing Pain, at any boss health since v230) and Eureka! on a direct hit
+  // belong to the same modifier group, so they add up in one factor (they multiplied before).
+  function op0Now(key, eureka) {
+    const p = ((isSB(key) || key === 'searingPain') ? tv('decimation', 'dmgPct') : 0) + (eureka ? EUREKA.dmgPct : 0);
+    return p ? addOp0(key, p) : 1;
+  }
   // What changes a spell's damage at this moment on this target: your buffs, and that target's own debuffs.
   function liveMult(key, periodic, ti) {
     const s = SPELLS[key];
@@ -515,7 +523,7 @@ export function createCombat(opts) {
   // Judgement of Wisdom sits on the first target only (the boss of the engine).
   function jowProc(pet) {
     if (!JOW || R.jow() * 100 >= JOW.chancePct) return;
-    if (pet) { if (!P) return; petRegen(); P.mana = Math.min(P.maxMana, P.mana + JOW.mana); return; }
+    if (pet) { if (!P) return; petRegen(); P.mana = Math.min(P.maxMana, P.mana + JOW.mana); petWake(); return; }
     const before = S.mana;
     S.mana = Math.min(stats.maxMana, S.mana + JOW.mana);
     emit({ type: 'mana', source: 'Judgement of Wisdom', amount: S.mana - before });
@@ -641,15 +649,12 @@ export function createCombat(opts) {
       if (ti === 1 && !S.over) jowProc();
       return true;
     }
-    let amount = (s.base + s.coef * spNow(e)) * e.directMult * liveMult(key, false, ti) * (eureka ? eurekaMult(key, false) : 1);
+    let amount = (s.base + s.coef * spNow(e)) * e.directMult * liveMult(key, false, ti) * op0Now(key, eureka);
     if (key === 'incinerate' && dotLeft('immolate', ti) > 0) amount *= 1 + s.immolateBonusPct / 100;
-    // Sim v230 (its round 275): Decimation's +6% at any boss health; only the Soul Fire buff needs the execute phase.
-    if ((isSB(key) || key === 'searingPain') && tv('decimation')) {
-      amount *= addOp0(key, tv('decimation', 'dmgPct'));
-      if (executePhase(ti)) {
-        if (!buff('decimation')) emit({ type: 'proc', name: 'decimation' });
-        S.buffs.decimation = S.t + 10;
-      }
+    // Sim v230 (its round 275): Decimation's damage counts at any boss health (op0Now); only its Soul Fire buff needs the execute phase.
+    if ((isSB(key) || key === 'searingPain') && tv('decimation') && executePhase(ti)) {
+      if (!buff('decimation')) emit({ type: 'proc', name: 'decimation' });
+      S.buffs.decimation = S.t + 10;
     }
     amount *= vulnMult(s.school, ti, false, key);
     // Revelation (sim v209, its round 243; any target): taken at the cast, it adds its crit here; a hit that took
@@ -860,7 +865,7 @@ export function createCombat(opts) {
     deal('pet:fireShield', amt, false, false, ti, { pet: true, school: FS.school });
   }
   function fireShieldCast() {                              // the Imp's next action is taken care of
-    if (P.mana < FS.cost) { if (P.regen > 0) petEvent(S.t + Math.max(0.1, (FS.cost - P.mana) / P.regen), 2, 'petAct'); return true; }
+    if (P.mana < FS.cost) { petSleep(FS.cost, P.regen > 0 ? Math.max(0.1, (FS.cost - P.mana) / P.regen) : Infinity); return true; }
     P.mana -= FS.cost; P.fsUntil = S.t + FS.duration;
     emit({ type: 'petCast', key: 'pet:fireShield', castTime: 0 });
     petEvent(S.t + FS.gcd, 2, 'petAct');
@@ -887,7 +892,9 @@ export function createCombat(opts) {
   // Sim v209 (its round 244): a demon's crit = cfg.petCrit - live (fromOwner false): its own (melee / spell) + your gear's
   // crit (stats.gearCritPct); fromOwner true: your spell crit.
   const PCRIT = cfg.petCrit || { fromOwner: true, ownMeleePct: 0, ownSpellPct: 0 };
-  function petCritPct(melee) { return PCRIT.fromOwner ? stats.critPct : (melee ? PCRIT.ownMeleePct : PCRIT.ownSpellPct) + (stats.gearCritPct || 0); }
+  // Sim v294 (its round 390): your temporary crit and hit reach the demon too (Weakness Analyzer, Eye of the Beast: its spells in
+  // full, its melee at 8/17), not a debuff on the target for your own spells (Blackhand's Breadth) nor lowCrit (Blackthorne Boots).
+  function petCritPct(melee) { return PCRIT.fromOwner ? stats.critPct + trCrit(null, 2) : (melee ? PCRIT.ownMeleePct : PCRIT.ownSpellPct) + (stats.gearCritPct || 0); }
 
   // Sim v205: a demon's spell against the target's resistance after Curse of the Elements (none of your Pierce /
   // Penetration). R.pet rolls only while resistance is left. Firebolt binary; Lash of Pain and Demonic Brand partial.
@@ -904,7 +911,7 @@ export function createCombat(opts) {
     P.casting = null;
     r.casts++;
     if (immuneTo(ti, sp.school)) { emit({ type: 'miss', key: key, target: ti, pet: true, immune: true }); return; }   // the Imp's Firebolt at Onyxia
-    if (R.pet() * 100 >= stats.hitPct) { r.misses++; emit({ type: 'miss', key: key, target: ti, pet: true }); return; }
+    if (R.pet() * 100 >= hitNow()) { r.misses++; emit({ type: 'miss', key: key, target: ti, pet: true }); return; }
     const ppr = petRes(sp.school, sp.key, ti);
     if (ppr.landP < 1 && R.pet() >= ppr.landP) { r.misses++; r.resisted = (r.resisted || 0) + 1; emit({ type: 'miss', key: key, target: ti, pet: true, resisted: true }); return; }   // Firebolt is binary
     r.landed++;
@@ -931,13 +938,27 @@ export function createCombat(opts) {
     deal('pet:brand', amount, false, false, ti, { pet: true, school: school });
   }
   function petEvent(t, o, type) { push({ t: t, o: o, type: type, gen: P.gen }); }
+  // Sim v294 (its round 390): a demon out of mana waits for its regeneration, and mana that comes meanwhile (your Life Tap with
+  // Demonic Energies, Judgement of Wisdom) shortens the wait. Before, it slept the wait planned at its start.
+  function petSleep(cost, wait) {
+    P.oomEv = { t: S.t + wait, o: 2, type: 'petAct', gen: P.gen }; P.oomCost = cost;
+    if (isFinite(wait)) push(P.oomEv);
+  }
+  function petWake() {
+    const ev = P.oomEv;
+    if (!ev || ev.gen !== P.gen || !(ev.t > S.t + EPS)) return;
+    const wait = P.mana + 1e-6 >= P.oomCost ? 0 : P.regen > 0 ? (P.oomCost - P.mana) / P.regen : Infinity;
+    if (!(S.t + wait < ev.t - EPS)) return;
+    ev.gen = -1;                                     // the old plan does nothing any more
+    petSleep(P.oomCost, wait);
+  }
   function petAct() {                       // its spell: Firebolt again and again, Lash of Pain whenever it is ready
     if (!P.c.spell || (S.t >= endAt() - EPS)) return;
     petRegen();
     const sp = P.c.spell;
     if (FS && P.key === 'imp' && P.fsUntil <= S.t + EPS && fireShieldCast()) return;   // sim v248: Fire Shield on the tank
     if (sp.cd && P.lashReady > S.t + EPS) { petEvent(P.lashReady, 2, 'petAct'); return; }
-    if (P.mana + 1e-6 < sp.cost) { if (P.regen > 0) petEvent(S.t + Math.max(0.1, (sp.cost - P.mana) / P.regen), 2, 'petAct'); return; }   // its own regen (sim v209)
+    if (P.mana + 1e-6 < sp.cost) { petSleep(sp.cost, P.regen > 0 ? Math.max(0.1, (sp.cost - P.mana) / P.regen) : Infinity); return; }   // its own regen (sim v209)
     P.mana -= sp.cost;
     if (sp.cd) P.lashReady = S.t + sp.cd;
     if (sp.cast) {
@@ -965,7 +986,7 @@ export function createCombat(opts) {
   function petMeleeAttack(key, roll, ti) {   // one roll decides miss, dodge, glancing, crit or hit; true if it landed
     const m = P.c.melee, r = row(rowKey(ti, key)), tb = cb.petMelee;
     r.casts++;
-    const hitBonus = WL.petMeleeHit(stats, cb);   // 8/17 of your spell hit above the base, not capped, nothing ignored (sim, 2026-10-21)
+    const hitBonus = WL.petMeleeHit(stats, cb) + trHitPct() * (tb.hitFromSpell != null ? tb.hitFromSpell : 1);   // + a hit trinket (sim v294); 8/17 of your spell hit above the base, not capped, nothing ignored (sim, 2026-10-21)
     const miss = Math.max(0, tb.missPct - hitBonus);
     const critChance = Math.max(0, (m.critPct || 0) + (m.inheritSpellCrit ? petCritPct(true) : 0) - tb.critSuppressionPct);   // the demon's crit (sim v209)
     if (roll >= miss + tb.dodgePct) {
@@ -1063,6 +1084,7 @@ export function createCombat(opts) {
       if (P && tv('demonicEnergies')) {     // Demonic Energies: the pet gains a share of the mana you gained
         petRegen();
         P.mana = Math.min(P.maxMana, P.mana + (S.mana - before) * tv('demonicEnergies', 'tapPct') / 100);
+        petWake();
       }
       S.decideSeq = order++;
       return;
@@ -1087,6 +1109,7 @@ export function createCombat(opts) {
         itemOnLand(ti, 0, false, s.aoe);
         if (s.aoe) for (let a = 1; a <= N; a++) if (a !== ti && alive(a)) itemOnLand(a, 0, true, true);
       }
+      if (!s.castOnSelf && s.aoe && PRC.length) for (let a = 1; a <= N; a++) if (a !== ti && alive(a)) trOnAreaHits(key, a);   // sim v294
       if (!s.castOnSelf) touchOfTheGrave(ti, key);
       if (!S.over) {
         if ((ti === 1 || s.aoe) && !s.castOnSelf) jowProc();
@@ -1289,10 +1312,12 @@ export function createCombat(opts) {
   function lowCrit(ti) { return LC ? LC.reduce(function (c, x) { return c + (T[ti].hpPct < x.belowPct ? x.pct : 0); }, 0) : 0; }
   function trCritDone() { TRK.forEach(function (x) { if (x.fx.use.endsOnCrit && trUp(x)) trUntil[x.slot] = -1; }); }
   // Sim (Max Pre-BiS, 2026-11-24), the engine's trHitPct / hitNow: a 'hit' trinket while up adds its pct to your uncapped
-  // spell hit, up to the cap. Your hit rolls (land, area ticks, a channel's start) read it; your demon's do not.
+  // spell hit, up to the cap. Your hit rolls (land, area ticks, a channel's start) read it, and your demon's since sim v294.
+  function trHitPct() { let h = 0; TRK.forEach(function (x) { const u = x.fx.use; if (u.kind === 'hit' && trUp(x)) h += u.pct; }); return h; }
+  // An item's own hit (a trinket's, a weapon's proc): your spell crit with the temporary crit that counts for every spell (sim v294).
+  function itemCrit(ti) { return stats.critPct + trCrit(null, ti) + lowCrit(ti); }
   function hitNow() {
-    let h = 0;
-    TRK.forEach(function (x) { const u = x.fx.use; if (u.kind === 'hit' && trUp(x)) h += u.pct; });
+    const h = trHitPct();
     return h ? Math.min(cb.maxHitPct, stats.hitPctUncapped + h) : stats.hitPct;
   }
   // The engine's trHit: one shot of a summoned helper (Zarla's Snack Pouch's whelp, 'dmgOver'). No spell power: min..max
@@ -1304,7 +1329,9 @@ export function createCombat(opts) {
   function trHit(x, u, tx) {
     let ti = tx > 1 && alive(tx) ? tx : 0;
     for (let i = 1; i <= N && !ti; i++) if (alive(i)) ti = i;
-    if (!ti) return;
+    if (ti) trHitOn(x, u, ti);
+  }
+  function trHitOn(x, u, ti) {
     const many = Array.isArray(u.school), key = 'trinket:' + x.id, r = row(key);
     let school = many ? u.school[0] : u.school || 'fire', look = { school: school, name: x.fx.name, trinket: true };
     if (!many && immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
@@ -1316,10 +1343,16 @@ export function createCombat(opts) {
       if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
     }
     if (debuff(ti, 'coe') && COE_SCHOOLS[school]) amt *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
-    const crit = R.crit() * 100 < stats.critPct + lowCrit(ti);
+    const crit = R.crit() * 100 < itemCrit(ti);
     if (crit) amt *= cb.critMultiplier;
     deal(key, amt, crit, false, ti, look);
     if (REV && u.rollsRev && !S.over) revRoll(crit);                   // sim v292 (its round 387)
+  }
+  // Sim v294 (its round 390): an area effect (aoe) hits every enemy, each with its own rolls; one with a range (Cloak of Fire: 10
+  // yards) only those that near to you.
+  function trHitAll(x, u) {
+    if (!u.aoe) { trHit(x, u); return; }
+    for (let i = 1; i <= N && !S.over; i++) if (alive(i) && (u.range == null || distanceTo(i) <= u.range + EPS)) trHitOn(x, u, i);
   }
   // Sim v252 (its Phase 1 BiS lists): proc trinkets that hit (kind 'dmg': Prism of Duality), as the engine's trOnCast /
   // trOnLandX / trOnCurse. Chance: WL.procChancePct (ppm on the landing cast's cast time landCT, at least minCast; a channel
@@ -1342,6 +1375,15 @@ export function createCombat(opts) {
   function trOnLandX(ti, key) {                                      // a landing on an extra target: perTarget procs only
     PRC.forEach(function (x) { if (x.p.perTarget && !(x.p.noRoll && x.p.noRoll[key]) && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });   // noRoll: sim v270
   }
+  // Sim v294 (its round 390): Rain of Fire's cast on each other enemy in its area rolls the perTarget procs too (Prism of Duality),
+  // here with their cooldown (Prism's 0.1 s: one proc a cast).
+  function trOnAreaHits(key, ti) {
+    PRC.forEach(function (x) {
+      const p = x.p;
+      if (!p.perTarget || (p.noRoll && p.noRoll[key]) || (p.icd && S.t < x.icdUntil - EPS)) return;
+      if (R.proc() * 100 < procPct(p, key)) { if (p.icd) x.icdUntil = S.t + p.icd; trHit(x, p, ti); }
+    });
+  }
   function trOnCurse(key, ti) {                                      // a landed curse / Bane of Havoc's cast: onCurse procs
     PRC.forEach(function (x) { if (x.p.onCurse && R.proc() * 100 < procPct(x.p, key)) trHit(x, x.p, ti); });
   }
@@ -1351,12 +1393,13 @@ export function createCombat(opts) {
   // resist roll when it has one, the amount on R.proc x boss type, Curse of the Elements, crit. A channel's cast prices as
   // an instant; an area channel's cast on WL.AREA_CAST_S, on each other enemy only for areaCastPerTarget. One row per item.
   const IFX = (WL.equippedItemFx ? WL.equippedItemFx(cfg) : []).filter(function (x) { return x.fx.proc; })
-    .map(function (x) { return { id: x.id, fx: x.fx, p: x.fx.proc, icdUntil: -1 }; });
+    .map(function (x) { return { id: x.id, fx: x.fx, p: x.fx.proc, icdUntil: -1, leech: {} }; });
   function itemOnLand(ti, castT, areaCast, aoe) {
     IFX.forEach(function (x) {
       const p = x.p;
       if (p.kind !== 'ppmCast' || S.t < x.icdUntil - EPS || (areaCast && !p.areaCastPerTarget)) return;
-      if (R.proc() >= p.procsPerMin * (aoe ? WL.AREA_CAST_S : Math.max(p.minCast, castT || 0)) / 60) return;
+      if (p.chancePct ? p.chancePct < 100 && R.proc() * 100 >= p.chancePct   // sim v294: a chance per landing (Searing Dagger: always)
+        : R.proc() >= p.procsPerMin * (aoe ? WL.AREA_CAST_S : Math.max(p.minCast, castT || 0)) / 60) return;
       x.icdUntil = S.t + p.icd;
       const g = p.mana ? Math.min(p.mana, stats.maxMana - S.mana) : 0; S.mana += g;
       const key = 'trinket:' + x.id, r = row(key), school = p.school || 'shadow', look = { school: school, name: x.fx.name, trinket: true };
@@ -1367,10 +1410,18 @@ export function createCombat(opts) {
         if (bp.landP < 1 && R.vuln() >= bp.landP) { r.misses++; r.resisted = (r.resisted || 0) + 1; emit(Object.assign({ type: 'miss', key: key, target: ti, resisted: true }, look)); return; }
       }
       r.landed++;
-      let amt = (p.min + (p.max - p.min) * R.proc()) * WL.fxMult(cfg, p);
+      // Sim v294: a leech (Spire of Hakkar, Farraki Kris) - its ticks before the end, less those a running one still had, booked at
+      // once as in the engine; it never crits.
+      let tk = 1;
+      if (p.ticks) {
+        const most = Math.floor((endAt() - S.t) / p.every + 1e-6), left = x.leech[ti] > S.t ? Math.ceil((x.leech[ti] - S.t) / p.every - 1e-6) : 0;
+        tk = Math.min(p.ticks, most) - Math.min(left, most); x.leech[ti] = S.t + p.ticks * p.every;
+      }
+      let amt = tk * (p.min + (p.max - p.min) * R.proc()) * WL.fxMult(cfg, p);
       if (debuff(ti, 'coe') && COE_SCHOOLS[school]) amt *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
-      const crit = R.crit() * 100 < stats.critPct + lowCrit(ti);
+      const crit = !p.ticks && R.crit() * 100 < itemCrit(ti);
       if (crit) amt *= cb.critMultiplier;
+      if (!(tk > 0)) return;                                            // it only started the leech again
       if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only (after the dice)
       deal(key, amt, crit, false, ti, look);
       if (REV && p.rollsRev && !S.over) revRoll(crit);                 // sim v292 (its round 387)
@@ -1457,7 +1508,7 @@ export function createCombat(opts) {
   }
   function discountedCost(key) {                                     // the price if Eureka! were popped now
     const cd = racialOf('cooldown'); let c = ent(key).cost;
-    if (cd && cd.costRedPct && (buff('eureka') || ready('racial'))) c *= 1 - cd.costRedPct / 100;
+    if (cd && cd.costRedPct && (buff('eureka') || ready('racial'))) c *= eurekaCost(key, cd.costRedPct);
     return c;
   }
   // Sim v237 (its round 316): under 'doom', when the first Bane of Doom explodes within the global cooldown of a Life Tap or a
@@ -1832,7 +1883,7 @@ export function createCombat(opts) {
       if (!S.over && T[ev.target].dots[ev.key] === d) xSched(ev.target, ev.key, d, true);
     } else if (ev.type === 'trShot') {                   // one shot of a summoned helper (sim, Max Pre-BiS, 2026-11-24: Zarla's whelp)
       const tx = TRK.filter(function (q) { return q.slot === ev.slot; })[0];
-      if (tx) trHit(tx, tx.fx.use);
+      if (tx) trHitAll(tx, tx.fx.use);
     } else if (ev.type === 'trSwing') {                  // one swing of Book of the Dead's skeleton (sim v251)
       const tx = TRK.filter(function (q) { return q.slot === ev.slot; })[0];
       if (tx) trSwing(tx, tx.fx.use);
@@ -2124,7 +2175,7 @@ export function createCombat(opts) {
       } else {
         amt = (s.base + s.coef * spNow(e)) * e.directMult * liveMult(k, false, gt(ti));
         if (k === 'incinerate' && !noImmolate && dotLeft('immolate', boss) > 0) amt *= 1 + s.immolateBonusPct / 100;
-        if ((isSB(k) || k === 'searingPain') && tv('decimation')) amt *= addOp0(k, tv('decimation', 'dmgPct'));   // at any health (sim v230)
+        amt *= op0Now(k, false);                                     // Decimation, at any health (sim v230)
       }
       return hitChance(k, ti) * amt * expVuln(s.school, ti, s.kind === 'channel', k) * expCrit(e.critPct, e.critMult, ti);
     }

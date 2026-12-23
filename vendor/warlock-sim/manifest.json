@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "865b0e2",
-    "subject":  "v292: Arcanum of Rapidity, Revelation and low ranks, Prism of Duality rate, old PvP gear not in the game",
+    "commit":  "c28ea56",
+    "subject":  "v294 patch notes: DPS change in words",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-22 21:55",
+    "synced":  "2026-12-23 02:54",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

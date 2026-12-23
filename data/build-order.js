@@ -2,11 +2,11 @@
 // (default settings, best race of each build).
 window.FW_BUILD_ORDER = {
   "generated": "2026-12-22",
-  "simCommit": "865b0e2",
+  "simCommit": "c28ea56",
   "order": [
     {
       "key": "demo_pact_succ_sb",
-      "dps": 1190.5,
+      "dps": 1190.7,
       "race": "orc"
     },
     {
@@ -16,12 +16,12 @@ window.FW_BUILD_ORDER = {
     },
     {
       "key": "demo_pact_fire",
-      "dps": 1095.7,
+      "dps": 1095.8,
       "race": "orc"
     },
     {
       "key": "destro_incin_succ",
-      "dps": 1068.5,
+      "dps": 1068.6,
       "race": "orc"
     },
     {

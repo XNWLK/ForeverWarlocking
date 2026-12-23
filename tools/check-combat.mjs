@@ -33,6 +33,8 @@ function bookGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slot
 // hits take that crit too.
 function bootsGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: { feet: { id: 278501 }, mainHand: { id: 278229 }, trinket1: { id: 278304 } }, enchants: {}, manual: {} }; }
 // Own gear, not a list: three pieces of an epic PvP set (Warlord's Threads: Immolate casts 0.2 s faster, sim v285).
+function ownGear(ids) { return cfg => { cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: Object.fromEntries(Object.keys(ids).map(s => [s, { id: ids[s] }])), enchants: {}, manual: {} }; }; }
+function smallPool(cfg) { ['imp', 'succubus'].forEach(k => { cfg.pets[k].mana = 250; cfg.pets[k].mp5PerOwnerInt = 0.02; }); }
 function pvpGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: { chest: { id: 272560 }, hands: { id: 272556 }, legs: { id: 272561 } }, enchants: {}, manual: {} }; }
 const SCENES = [
   { name: '1 target', targets: 1, seeds: [1, 2, 3] },
@@ -100,6 +102,15 @@ const SCENES = [
   { name: 'Blackthorne Boots', targets: 1, seeds: [37], bases: ['plain'], setup: bootsGear },
   { name: 'Blackthorne Boots, 2 targets, Hellfire', targets: 2, seeds: [38], filler: 'hellfire', bases: ['plain'], setup: bootsGear },
   // Sim v285: a PvP set's faster Immolate, also without Bane, where the cast is longer than the global cooldown.
+  // Sim v294: gear with effects of its own that no list wears - two leeches, a proc on every landed spell, and an area effect that hits
+  // every enemy (Cloak of Fire). A hit trinket and a crit trinket reach the demon and the items' hits.
+  { name: 'Spire of Hakkar, Cloak of Fire, Eye of the Beast, 2 targets', targets: 2, seeds: [52, 53], bases: ['plain', 'page'], setup: ownGear({ mainHand: 10844, back: 14134, trinket1: 13968 }) },
+  { name: 'Farraki Kris, Cloak of Fire, Weakness Analyzer', targets: 1, seeds: [54], bases: ['plain', 'page'], setup: ownGear({ mainHand: 274647, back: 14134, trinket1: 272438 }) },
+  { name: 'Searing Dagger, Prism of Duality, Rain of Fire on 3', targets: 3, seeds: [55], filler: 'rainOfFire', bases: ['plain', 'page'], setup: ownGear({ mainHand: 273003, back: 14134, trinket1: 278304, trinket2: 272438 }) },
+  // Sim v294: a demon out of mana acts as soon as Life Tap (Demonic Energies) or Judgement of Wisdom gives it enough. A small mana
+  // pool, so that it runs dry early; once without Judgement of Wisdom, so that Life Tap alone wakes it.
+  { name: 'demon out of mana', targets: 1, seeds: [56], needPet: true, setup: smallPool },
+  { name: 'demon out of mana, no Judgement of Wisdom', targets: 1, seeds: [57], needPet: true, setup: cfg => { smallPool(cfg); cfg.debuffs.judgementOfWisdom.on = false; } },
   { name: 'PvP set', targets: 1, seeds: [39], bases: ['plain'], setup: pvpGear },
   { name: 'PvP set, no Bane talent', targets: 1, seeds: [40], bases: ['plain'], setup: pvpGear, talents: { bane: 0 } },
   // Sim v268: the world buff (off by default) - 15% cast speed as a factor of its own, also your demon's casts and swings

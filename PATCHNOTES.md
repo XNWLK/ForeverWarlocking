@@ -5,6 +5,16 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-23
+**Fights** (as in the sim, v294; your DPS changes by less than 1 with the ready builds)
+- Gnome: Eureka! and Decimation add up instead of multiplying, and Eureka!'s and Cataclysm's mana savings add up (20%
+  together, it was 19%).
+- Your demon gets your temporary hit and crit (Eye of the Beast, Weakness Analyzer). Item procs get your temporary crit.
+- A demon that is out of mana attacks again as soon as your Life Tap or Judgement of Wisdom gives it enough.
+- Several dummies: Rain of Fire's cast can set off Prism of Duality on each of them.
+- Imported gear: Spire of Hakkar, Farraki Kris, Searing Dagger and Cloak of Fire do what their tooltips say. Cloak of Fire
+  burns every enemy within 10 yards of you.
+
 ### 2026-12-22
 **Fights**
 - Shadow Demo has a new rotation, as in the sim (v289): the highest rank of Shadow Bolt while your mana is at 50% or more
