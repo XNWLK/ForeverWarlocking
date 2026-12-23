@@ -120,6 +120,12 @@ const SCENES = [
 ];
 const ctx = { moving: false, petDistance: 0 };
 let fights = 0, failures = 0;
+// The hint (combat.simWould) against the engine: before each cast of the fights on one target it is asked what it would do. They
+// may differ now and then; more than one in 2,000 casts means a rule of the list, or of what a DoT is still worth near the end, was
+// not carried over (sim v295: Bane of Agony's ramp; nothing else here sees that). Not counted: a DoT with exactly 1.5 s left, the
+// edge of "cast it again now", where the last digit of the clock decides (ties, listed on their own).
+const HINT_MAX = 1 / 2000, hint = { casts: 0, off: {}, offs: 0, ties: 0 };
+function onEdge(combat) { const dots = combat.state.targets[1].dots; return Object.keys(dots).some(k => Math.abs(dots[k].expires - combat.state.t - 1.5) < 1e-6); }
 
 function withFiller(build, filler) {
   if (!filler) return build;
@@ -294,6 +300,12 @@ for (const scene of SCENES) {
             const castKey = entry.type === 'racial' ? (/^x\d:(.+)$/.exec(after.spell) || [0, after.spell])[1] : key;
             if (combat.racialDue(castKey) !== (entry.type === 'racial') && racialOff < 3) { racialOff++; problems.push('race cooldown before ' + castKey + ' at ' + entry.t + ' s: engine ' + (entry.type === 'racial' ? 'used' : 'did not use') + ' it, here ' + (entry.type === 'racial' ? 'not' : 'used')); }
           }
+          if (entry.type === 'cast' && scene.targets === 1 && !pre) {
+            const w = combat.simWould(DURATION - combat.state.t);
+            hint.casts++;
+            if ((!w || w.key !== key) && onEdge(combat)) hint.ties++;
+            else if (!w || w.key !== key) { const what = (w ? w.key : 'nothing') + ', engine ' + key + (DURATION - combat.state.t < 30 ? ' (last 30 s)' : ''); hint.offs++; hint.off[what] = (hint.off[what] || 0) + 1; }
+          }
           const result = combat.press(key, cuts.has(entry.t) ? Object.assign({}, ctx, { cutAtTick: true }) : ctx);
           if (!result.ok) problems.push('refused ' + entry.spell + ' at ' + entry.t + ' s (' + result.reason + ')');
         }
@@ -355,5 +367,8 @@ for (const scene of SCENES) {
 }
 }
 
-console.log(failures ? 'FAIL: ' + failures + ' of ' + fights + ' fights differ' : 'OK: ' + fights + ' fights, same damage, mana, health and threat as the engine in every one');
-process.exit(failures ? 1 : 0);
+const hintBad = hint.offs > hint.casts * HINT_MAX;
+console.log((hintBad ? 'FAIL ' : '') + 'the hint and the engine: ' + hint.offs + ' of ' + hint.casts + ' casts differ (and ' + hint.ties + ' ties)' + (hintBad ? ' (more than ' + Math.floor(hint.casts * HINT_MAX) + ')' : ''));
+if (hintBad) Object.keys(hint.off).sort((a, b) => hint.off[b] - hint.off[a]).slice(0, 6).forEach(k => console.log('   ' + hint.off[k] + ' x hint ' + k));
+console.log(hintBad && !failures ? 'FAIL: the hint differs from the engine too often (' + fights + ' fights, their numbers are the same)' : failures ? 'FAIL: ' + failures + ' of ' + fights + ' fights differ' : 'OK: ' + fights + ' fights, same damage, mana, health and threat as the engine in every one');
+process.exit(failures || hintBad ? 1 : 0);
