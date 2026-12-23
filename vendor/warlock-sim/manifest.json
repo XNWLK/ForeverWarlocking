@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "c28ea56",
-    "subject":  "v294 patch notes: DPS change in words",
+    "commit":  "7b077ee",
+    "subject":  "Round 393: items with a random part (of Shadow Wrath and others) by their roll, chooser in the gear builder",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-23 02:54",
+    "synced":  "2026-12-23 13:32",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

@@ -394,21 +394,18 @@ export function createCombat(opts) {
   // Eureka! (Gnome; patch of 2026-10-16, as in the engine): an 8 s buff (S.buffs.eureka = when it ends). A damaging
   // spell that FINISHES while it is up gets +10% damage and -10% mana: a cast bar when it completes, an instant when it
   // is cast. A channel: its cost when it starts inside, each tick while the buff is up. DoTs (Corruption, the Banes,
-  // Siphon Life) and curses get nothing; Immolate's direct hit does. The +10% adds to the spell's modifier group.
+  // Siphon Life) and curses get nothing; Immolate's direct hit does. The +10% multiplies with your talents (sim v295, its round 392;
+  // before, it added to the spell's modifier group).
   function eurekaAt(key, t) { const k = SPELLS[key].kind; return !!EUREKA && k !== 'utility' && k !== 'dot' && S.buffs.eureka != null && S.buffs.eureka > t + EPS; }
   function eurekaUp() { return !!EUREKA && buff('eureka'); }
-  function eurekaMult(key, periodic) {
-    const e = table[key], g = e ? (periodic ? e.op22 : e.op0) || 0 : 0;
-    return (1 + g + EUREKA.dmgPct / 100) / (1 + g);
-  }
-  function eurekaTick(key, periodic) { return periodic && SPELLS[key].kind === 'channel' && eurekaAt(key, S.t) ? eurekaMult(key, true) : 1; }
+  function eurekaTick(key, periodic) { return periodic && SPELLS[key].kind === 'channel' && eurekaAt(key, S.t) ? 1 + EUREKA.dmgPct / 100 : 1; }
   function finishesAt(key) { return S.t + (SPELLS[key].kind === 'channel' ? 0 : castTime(key)); }   // a channel counts from its start
   function addOp0(key, pct) { const g = (table[key] && table[key].op0) || 0; return (1 + g + pct / 100) / (1 + g); }
-  // Sim v294 (its round 390): Decimation (Shadow Bolt, Searing Pain, at any boss health since v230) and Eureka! on a direct hit
-  // belong to the same modifier group, so they add up in one factor (they multiplied before).
+  // On a direct hit: Decimation (Shadow Bolt, Searing Pain, at any boss health since sim v230) adds to the spell's talents,
+  // Eureka! multiplies (sim v295, its round 392).
   function op0Now(key, eureka) {
-    const p = ((isSB(key) || key === 'searingPain') ? tv('decimation', 'dmgPct') : 0) + (eureka ? EUREKA.dmgPct : 0);
-    return p ? addOp0(key, p) : 1;
+    const dec = isSB(key) || key === 'searingPain' ? tv('decimation', 'dmgPct') : 0;
+    return (dec ? addOp0(key, dec) : 1) * (eureka ? 1 + EUREKA.dmgPct / 100 : 1);
   }
   // What changes a spell's damage at this moment on this target: your buffs, and that target's own debuffs.
   function liveMult(key, periodic, ti) {
@@ -588,8 +585,8 @@ export function createCombat(opts) {
 
   function periodicTick(key, snap, i, ti, extra, chan) {   // extra: an extra tick from Wrack (the log says so); chan: a channel's tick
     const s = SPELLS[key], e = table[key];
-    let amount = (s.tickBase + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(key, true, ti) * (snap.castMult || 1);
-    if (s.ramp) amount *= s.ramp[i];
+    // Bane of Agony's ramp: its base damage only, the spell power part is the same in every tick (sim v295, its round 391).
+    let amount = ((s.ramp ? s.tickBase * s.ramp[i] : s.tickBase) + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(key, true, ti) * (snap.castMult || 1);
     amount *= vulnMult(s.school, ti, true, key);
     const rvc = chan && REV ? revTick() : 0;             // sim v214 (its round 250): a channel tick takes Revelation (crits) and spends it
     const crit = R.crit() * 100 < e.critPct + rvc + trCrit(key, ti) + lowCrit(ti);
@@ -2171,7 +2168,7 @@ export function createCombat(opts) {
       }
       if (s.kind === 'channel') {
         amt = 0;
-        for (let i = 0; i < e.ticks; i++) amt += (s.tickBase + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(k, true, gt(ti)) * (s.ramp ? s.ramp[i] : 1);
+        for (let i = 0; i < e.ticks; i++) amt += (s.tickBase + s.tickCoef * spNow(e)) * e.periodicMult * liveMult(k, true, gt(ti));
       } else {
         amt = (s.base + s.coef * spNow(e)) * e.directMult * liveMult(k, false, gt(ti));
         if (k === 'incinerate' && !noImmolate && dotLeft('immolate', boss) > 0) amt *= 1 + s.immolateBonusPct / 100;
@@ -2200,7 +2197,8 @@ export function createCombat(opts) {
       let value = 0;
       const amp = key === 'baneOfAgony' && tv('amplifyCurse') && (S.ampUp || buff('amplifyCurse') || (!AMP_BTN && ready('amplifyCurse')));
       const castMult = amp ? 1 + tv('amplifyCurse', 'boaPct') / 100 : 1;
-      const tickAmt = (s.tickBase + s.tickCoef * spNow(e)) * castMult * e.periodicMult * liveMult(key, true, gt(ti)) * expVuln(s.school, ti, true, key) * expCrit(e.critPct, e.critMult, ti);
+      const tickSp = s.tickCoef * spNow(e), rampAt = function (n) { return s.ramp ? (s.tickBase * s.ramp[n] + tickSp) / (s.tickBase + tickSp) : 1; };   // tick n as a share of the average one (sim v295)
+      const tickAmt = (s.tickBase + tickSp) * castMult * e.periodicMult * liveMult(key, true, gt(ti)) * expVuln(s.school, ti, true, key) * expCrit(e.critPct, e.critMult, ti);
       // Wrack as the filler: the DoT's ticks come faster by Wrack's share of the fight so far (80% in the first 20 s).
       const wf = f === 'wrack' && ti <= 1 && tv('wrack') && SPELLS.wrack.dotSpeedSpells.indexOf(key) >= 0;
       const times = [];
@@ -2235,9 +2233,9 @@ export function createCombat(opts) {
         if (tt > fin + EPS) break;
         nTicks++;
         const ri = Math.min(e.ticks - 1, Math.max(0, Math.ceil((tt - tL) / s.tickEvery - 1e-6) - 1));
-        ticks += tickAmt * (s.ramp ? s.ramp[ri] : 1) * (tt > tConf + EPS ? keep : 1);
+        ticks += tickAmt * rampAt(ri) * (tt > tConf + EPS ? keep : 1);
       }
-      if (lastPart > 1e-6 && nTicks === times.length && tL + s.duration <= fin + EPS) ticks += tickAmt * (s.ramp ? s.ramp[e.ticks - 1] : 1) * lastPart;
+      if (lastPart > 1e-6 && nTicks === times.length && tL + s.duration <= fin + EPS) ticks += tickAmt * rampAt(e.ticks - 1) * lastPart;
       value += hit * ticks;
       if (s.kind === 'hybrid') value += expCast(key, ti);
       const up = Math.max(0, end - (now + occupies(key)));

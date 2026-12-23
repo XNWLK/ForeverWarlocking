@@ -6,9 +6,13 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 ## Since v0.9.0
 
 ### 2026-12-23
-**Fights** (as in the sim, v294; your DPS changes by less than 1 with the ready builds)
-- Gnome: Eureka! and Decimation add up instead of multiplying, and Eureka!'s and Cataclysm's mana savings add up (20%
-  together, it was 19%).
+**Fights** (as in the sim, v294 and v295; Wrack DS gains about 2 DPS in a 3 minute fight, both Incinerate builds about 1.5)
+- Improved Corruption and Improved Bane of Agony multiply with Shadow Mastery instead of adding to it: a little more damage
+  per tick. The same for Aftermath and Agonizing Flames on Immolate's first hit.
+- Bane of Agony: only its base damage grows from tick to tick, the part from spell power is the same in every tick. A full
+  Bane deals the same damage as before, one that ends early deals more.
+- Gnome: Eureka!'s 10% damage multiplies with your talents instead of adding to them. Its mana saving adds up with Cataclysm's
+  (20% together, it was 19%).
 - Your demon gets your temporary hit and crit (Eye of the Beast, Weakness Analyzer). Item procs get your temporary crit.
 - A demon that is out of mana attacks again as soon as your Life Tap or Judgement of Wisdom gives it enough.
 - Several dummies: Rain of Fire's cast can set off Prism of Duality on each of them.
