@@ -19,6 +19,11 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 - Imported gear: Spire of Hakkar, Farraki Kris, Searing Dagger and Cloak of Fire do what their tooltips say. Cloak of Fire
   burns every enemy within 10 yards of you.
 
+**Sim average**
+- In a fight that ends when the dummies are dead, the sim average no longer jumps by up to 30 DPS for tiny reasons (a little
+  more dummy health, a small update). The sim's fights now last up to 10% longer or shorter, as yours do by luck, so your
+  share of the sim is fairer. Timed fights are as before. A best from before may say that it is from an older version.
+
 ### 2026-12-22
 **Fights**
 - Shadow Demo has a new rotation, as in the sim (v289): the highest rank of Shadow Bolt while your mana is at 50% or more

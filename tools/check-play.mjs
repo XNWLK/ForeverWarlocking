@@ -12,6 +12,8 @@
 // 3. Rules a player runs into: moving, the queue window, the race's cooldown, no mana, out of range, the Summon key.
 // 4. Settings codes, build codes and share links come back as they went in; every build has its lessons.
 //
+// 5. The sim average (js/sim-worker.js): steady when a dummy has a little more health, its lines end where they should.
+//
 // The 3D library is replaced by a stand-in that accepts everything and draws nothing, so what a fight looks like, the page
 // around it (js/main.js, js/hud.js, js/panels.js) and the controls are not checked here.
 // It runs at the lowest priority, so it can run next to a game. Exit code 1 on a problem.
@@ -20,6 +22,7 @@ import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 
 try { os.setPriority(os.constants.priority.PRIORITY_LOW); } catch (e) { /* then at the usual one */ }
 const root = process.argv[2] ? path.resolve(process.argv[2]) : path.join(import.meta.dirname, '..');
@@ -566,6 +569,44 @@ WL.BUILDS.concat(WL.BUILDS.map(b => Object.assign(WL.decodeBuild(WL.encodeBuild(
     check(said.rows.length === l.test.checks.length && !/undefined|NaN/.test(JSON.stringify(said.rows)), 'lessons, ' + b.short + ', ' + l.title + ': ' + JSON.stringify(said.rows));
   });
 }));
+
+// ---------- 5. the sim average ----------
+// The page's worker (js/sim-worker.js) as it is, with stand-ins for what a browser gives it. In a fight on health the average must
+// not jump when the dummy has a little more health: until 2026-12-23 it moved by up to 34 DPS, by what the last second cut off.
+part('the sim average');
+function worker() {
+  const ctx = { console, Math, JSON, Date, performance, location: { search: '' }, answers: [] };
+  ctx.self = ctx; ctx.window = ctx;
+  ctx.postMessage = m => ctx.answers.push(m);
+  ctx.MessageChannel = function () { const one = {}; this.port1 = one; this.port2 = { postMessage: () => { ctx.next = () => one.onmessage(); } }; };
+  ctx.XMLHttpRequest = function () { this.open = (m, url) => { this.url = url; }; this.send = () => { this.responseText = fs.readFileSync(path.join(root, 'js', this.url), 'utf8'); }; };
+  vm.createContext(ctx);
+  ctx.importScripts = (...files) => files.forEach(f => vm.runInContext(fs.readFileSync(path.join(root, 'js', f), 'utf8'), ctx, { filename: f }));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js', 'sim-worker.js'), 'utf8'), ctx, { filename: 'sim-worker.js' });
+  return job => {
+    ctx.answers.length = 0;
+    ctx.onmessage({ data: job });
+    while (ctx.next) { const go = ctx.next; ctx.next = null; go(); }
+    return ctx.answers[0];
+  };
+}
+attempt('the sim average', () => {
+  const ask = worker(); let id = 0;
+  const job = more => Object.assign({ id: ++id, build: copy(demo), race: 'human', config: settings({}), targets: 1, health: 50000, timed: false, seconds: 0, cut: 0, seed: null, precast: '' }, more);
+  const all = [49000, 49500, 50000, 50500].map(h => ({ h, r: ask(job({ health: h })) }));
+  all.forEach(({ h, r }, i) => {
+    check(r && r.dps > 0 && !nanIn(r, 'answer'), 'health ' + h + ': ' + (r ? nanIn(r, 'answer') : 'no answer'));
+    check(Math.abs(r.dps * r.seconds / h - 1) < 0.015, 'health ' + h + ': ' + r.dps.toFixed(1) + ' DPS for ' + r.seconds.toFixed(2) + ' s');
+    if (i) check(Math.abs(r.dps / all[i - 1].r.dps - 1) < 0.008, 'from ' + all[i - 1].h + ' to ' + h + ' health the average goes from ' + all[i - 1].r.dps.toFixed(1) + ' to ' + r.dps.toFixed(1));
+    [['curve', r.dps], ['top', r.max]].forEach(([k, dps]) => {
+      const line = r[k], last = line[line.length - 1], before = line[line.length - 2];
+      check(line.every((v, n) => !n || v >= line[n - 1] - 1e-6) && Math.abs(last / (dps * r.seconds) - 1) < 1e-6, 'health ' + h + ': the line ' + k + ' ends at ' + last);
+      check(last - before < last * 0.12, 'health ' + h + ': the line ' + k + ' jumps by ' + (last - before).toFixed(0) + ' in its last second');
+    });
+  });
+  const timed = ask(job({ timed: true, seconds: 40 }));
+  check(timed.seconds === 40 && timed.curve.length === 41, 'a timed fight of 40 s: ' + timed.seconds + ' s');
+});
 part('');
 
 console.log(checks + ' checks in ' + ((Date.now() - began) / 1000).toFixed(1) + ' s');

@@ -2,7 +2,8 @@
 //
 // Works out what the DPS sim's priority list reaches with the same character, settings and fight:
 // - a fight that ends when the dummies are dead: the sim fights for a set time, so the fight length is adjusted until
-//   the sim's damage equals the health of all dummies together;
+//   the sim's damage equals the health of all dummies together. Its fights are up to 10% longer or shorter than that (as
+//   yours are, by luck): what an exact length happens to cut off at the end moved the average by up to 30 DPS;
 // - a timed fight: the sim simply fights for that long.
 // - a fight with infinite health that you ended (job.cut = how long yours lasted): the sim fights longer than that,
 //   and what it had done by that second is reported - like you, it did not know when the fight would end. (A sim
@@ -26,6 +27,7 @@ var files = JSON.parse(request.responseText).files.filter(function (f) { return 
 importScripts.apply(null, files.map(function (f) { return '../vendor/warlock-sim/' + f + version; }));
 
 var waiting = [], latest = null, working = null;            // jobs still to do, the id asked for last, the job being worked on: { id, steps }
+var LENGTH_VAR = 10;                                       // a fight on health: ± so many percent of its length
 var STEP = 20;                                             // milliseconds of work between two breaths
 var breath = new MessageChannel();                         // not setTimeout: that waits at least 4 ms each time
 breath.port1.onmessage = work;
@@ -51,8 +53,9 @@ function work() {
 // One job from start to answer; every yield is a place where it may breathe (or be dropped).
 function* play(job) {
   var WL = self.WL, cfg = job.config, result = null, seconds;
-  cfg.fight.durationVarPct = 0;
-  cfg.fight.durationVarSec = 0;                            // sim v237: the length varies by seconds by default (±5 s); here it is exact
+  cfg.fight.durationVarMode = 'pct';                       // sim v237: the length varies by seconds by default (±5 s)
+  cfg.fight.durationVarPct = job.timed ? 0 : LENGTH_VAR;   // a timed fight: exactly its time
+  cfg.fight.durationVarSec = 0;
   cfg.fight.targets = job.targets || 1;
   cfg.fight.multiDot = cfg.fight.targets > 1;
   cfg.fight.precast = job.precast || '';                   // the spell you opened the fight with before it began, if any
@@ -144,7 +147,8 @@ function* play(job) {
     }
     var bp = WL.fightParams(cfg, best), size = Math.max(1, Math.ceil(seconds)), per = new Array(size + 1).fill(0);
     var high = WL.simulateOnce(job.build, job.race, cfg, { stats: result.stats, table: result.table, seed: bp.seed, duration: bp.duration, log: true });
-    (high.log || []).forEach(function (line) { if (line.dmg > 0) per[Math.min(size, Math.floor(line.t) + 1)] += line.dmg; });
+    var stretch = seconds / bp.duration;                   // that fight was a little longer or shorter: drawn over the same time
+    (high.log || []).forEach(function (line) { if (line.dmg > 0) per[Math.min(size, Math.floor(line.t * stretch) + 1)] += line.dmg; });
     var logged = per.reduce(function (a, b) { return a + b; }, 0), fit = logged > 0 ? result.dpsMax * seconds / logged : 1;   // ends exactly at the highest DPS
     top = [0];
     for (var s = 1; s <= size; s++) top.push(top[s - 1] + per[s] * fit);

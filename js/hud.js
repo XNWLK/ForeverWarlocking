@@ -814,7 +814,7 @@ export function createHud(WL, handlers) {
     el.sim.title = !result ? 'Calculating'
       : character && character.endless ? 'The sim\'s average over ' + (result.cut ? 'the first ' + result.seconds.toFixed(1) + ' s' : 'ten minutes') + ' on dummies with infinite health (' + result.fights + ' fights)'
       : character && character.timed ? 'The sim over the same ' + result.seconds.toFixed(0) + ' s (' + result.fights + ' fights)'
-      : 'The sim needs ' + result.seconds.toFixed(1) + ' s for the same total health (' + result.fights + ' fights)';
+      : 'The sim needs about ' + result.seconds.toFixed(1) + ' s for the same total health (' + result.fights + ' fights, each up to 10% longer or shorter)';
   }
 
   // ---------- things that happen ----------
