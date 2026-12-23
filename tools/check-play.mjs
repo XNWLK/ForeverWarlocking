@@ -513,7 +513,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const CONFIGS = {
   'the page\'s defaults': WL.pageDefaultConfig(), 'the engine\'s defaults': copy(WL.DEFAULT_CONFIG),
   'Realistic Pre-BiS': settings({}, 'preBis'), 'Max Pre-BiS': settings({ duration: 97, moveEvery: 20, moveDuration: 3 }, 'maxBis'),
-  'gear of its own': Object.assign(settings({ petDmgTaken: 50 }), { gearMode: null, itemSummons: true, gearBuilder: { on: true, slots: { feet: { id: 278501 }, trinket1: { id: 278304 } }, enchants: { mainHand: { id: 8217 } }, manual: {} } })
+  'gear of its own': Object.assign(settings({ petDmgTaken: 50, bossType: 'demon,undead', zone: 'forest,snowy' }), { gearMode: null, itemSummons: true, gearBuilder: { on: true, slots: { feet: { id: 278501 }, trinket1: { id: 278304 } }, enchants: { mainHand: { id: 8217 } }, manual: {} } })
 };
 Object.keys(CONFIGS).forEach(k => attempt(k, () => {
   const code = WL.encodeSettings(CONFIGS[k]), back = WL.pageDefaultConfig(), unknown = WL.applySettings(back, WL.decodeSettings(code));

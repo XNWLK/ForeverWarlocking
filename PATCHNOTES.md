@@ -19,6 +19,9 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 - Imported gear: Spire of Hakkar, Farraki Kris, Searing Dagger and Cloak of Fire do what their tooltips say. Cloak of Fire
   burns every enemy within 10 yards of you.
 
+**Settings codes from the DPS sim**
+- A code with several boss types or several kinds of area at once (new in the sim) works here too.
+
 **Sim average**
 - In a fight that ends when the dummies are dead, the sim average no longer jumps by up to 30 DPS for tiny reasons (a little
   more dummy health, a small update). The sim's fights now last up to 10% longer or shorter, as yours do by luck, so your
