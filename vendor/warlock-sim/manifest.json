@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "8632237",
-    "subject":  "Round 396: six raid items\u0027 bonuses against their kind of enemy, item and enchant values in the gear slots (v298)",
+    "commit":  "c7176c8",
+    "subject":  "Round 398: Fire Demo\u0027s Phase 1 gear wears four Demonheart pieces (v299)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-25 03:33",
+    "synced":  "2026-12-25 14:50",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

@@ -7,6 +7,10 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ### 2026-12-25
 
+**Gear**
+- Fire Demo's Phase 1 BiS gear now has Demonheart Robes and Demonheart Leggings, as in the sim (1,097 DPS there, almost the
+  same as before). With four Demonheart pieces it also does more damage against Demons.
+
 **Items (for a settings code with gear of its own)**
 - Six raid items have the right spell damage against their kind of enemy: Eventide Blade (26, Undead), Gharalis' Nightmare
   (30, Undead), Band of the Bound Wyrm (28, Demons), Astralthorn Dagger (28, Elementals), Vest of Unshackled Beasts
