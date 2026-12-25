@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "309afa5",
-    "subject":  "Round 394: several boss types and zones at once, a wider right column that uses its width, raid loot sources (v296)",
+    "commit":  "8632237",
+    "subject":  "Round 396: six raid items\u0027 bonuses against their kind of enemy, item and enchant values in the gear slots (v298)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-23 16:51",
+    "synced":  "2026-12-25 03:33",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

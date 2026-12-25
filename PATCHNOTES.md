@@ -5,6 +5,13 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-25
+
+**Items (for a settings code with gear of its own)**
+- Six raid items have the right spell damage against their kind of enemy: Eventide Blade (26, Undead), Gharalis' Nightmare
+  (30, Undead), Band of the Bound Wyrm (28, Demons), Astralthorn Dagger (28, Elementals), Vest of Unshackled Beasts
+  (21, Humanoids) and, new, Webwoven Sash (28, Beasts).
+
 ### 2026-12-23
 **Fights** (as in the sim, v294 and v295; Wrack DS gains about 2 DPS in a 3 minute fight, both Incinerate builds about 1.5)
 - Improved Corruption and Improved Bane of Agony multiply with Shadow Mastery instead of adding to it: a little more damage
