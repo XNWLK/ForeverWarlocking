@@ -12,6 +12,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
   less in it, and so does the sim average. The other gear choices do the same damage as before.
 - With "Speed" on your boots you walk 8% faster: in Phase 1 BiS and Realistic Pre-BiS gear, and in gear of your own that has it.
   Your character sheet says so.
+- Shadow Demo wears two "Haste +1%" enchants (head and legs) instead of 16 spell power in Phase 1 BiS and Realistic Pre-BiS;
+  Incinerate Pandemic wears one (head) in Realistic Pre-BiS. As in the sim.
+
+**Your demon** (as in the sim, v302)
+- Your haste makes your demon faster too: the Imp's Firebolt by all of it, a demon's melee swings by all but the Spellstone's 2%.
+  In a 43 second fight Shadow Demo does about 7 DPS more in Phase 1 BiS and 4 more in Realistic Pre-BiS.
 
 ### 2026-12-25
 

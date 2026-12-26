@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "2549816",
-    "subject":  "Round 400: Speed on the boots of the Phase 1 and pre-raid gear (v301)",
+    "commit":  "57ecd48",
+    "subject":  "v302: your haste speeds up your demon; Haste +1% enchants for Shadow Demo and Incinerate Pandemic",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-26 10:33",
+    "synced":  "2026-12-26 19:21",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

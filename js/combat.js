@@ -276,9 +276,10 @@ export function createCombat(opts) {
   function havocOn() { return S.havoc && S.havoc.expires > S.t + EPS ? S.havoc.target : 0; }
   // Sim v268 (its round 359): x stats.speedMult, the world buff's 15% (1 without it), a factor of its own like Berserking's.
   function hasteFactor() { return (1 + stats.hastePct / 100) * (stats.speedMult || 1) * (buff('berserking') ? 1 + racialOf('cooldown').hastePct / 100 : 1); }
-  // Sim v268 (round 359): your demon casts and swings at your Berserking / world-buff speed (not your gear haste), timed
-  // by the factor when the cast or the next swing is scheduled.
-  function petSpeed() { return (stats.speedMult || 1) * (buff('berserking') ? 1 + racialOf('cooldown').hastePct / 100 : 1); }
+  // Sim v268 (round 359): your demon casts and swings at your Berserking / world-buff speed, timed by the factor when the
+  // cast or the next swing is scheduled. Sim v302 (round 401): at your haste too - its cast takes all of it (hasteFactor),
+  // its swing the part that is attack speed (not the Spellstone's 2% spell haste).
+  function petSwingSpeed() { return (1 + stats.attackHastePct / 100) * (stats.speedMult || 1) * (buff('berserking') ? 1 + racialOf('cooldown').hastePct / 100 : 1); }
   // Sim v268 (round 358): a binary spell hits 1/6% more per point of Spell Pierce beyond the target's resistance (its R
   // below 0), up to combat.maxHitPct. Other spells, item procs and demons: none.
   function binHit(k, ti, h) {
@@ -959,7 +960,7 @@ export function createCombat(opts) {
     P.mana -= sp.cost;
     if (sp.cd) P.lashReady = S.t + sp.cd;
     if (sp.cast) {
-      const pct = sp.cast / petSpeed();                // sim v268: ÷ your Berserking / world-buff speed
+      const pct = sp.cast / hasteFactor();             // sim v268, v302: ÷ your haste, Berserking and world-buff speed
       P.casting = { start: S.t, end: S.t + pct };
       emit({ type: 'petCast', key: 'pet:' + sp.key, castTime: pct });
       petEvent(S.t + pct, 1, 'petLand');
@@ -975,7 +976,7 @@ export function createCombat(opts) {
   function petSwing() {
     if (S.t >= endAt() - EPS) return;
     const m = P.c.melee, ti = P.target, gen = P.gen;
-    const sw = m.swing / petSpeed();                 // sim v268: ÷ your Berserking / world-buff speed
+    const sw = m.swing / petSwingSpeed();            // sim v268, v302: ÷ your attack haste, Berserking and world-buff speed
     P.swingReady = S.t + sw;
     petMeleeAttack('pet:melee', R.pet() * 100, ti);
     if (!S.over && P.gen === gen) petEvent(S.t + sw, 0, 'petSwing');

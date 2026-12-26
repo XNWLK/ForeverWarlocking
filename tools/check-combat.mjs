@@ -35,6 +35,8 @@ function bootsGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slo
 // Own gear, not a list: three pieces of an epic PvP set (Warlord's Threads: Immolate casts 0.2 s faster, sim v285).
 function ownGear(ids, fight) { return cfg => { Object.assign(cfg.fight, fight); cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: Object.fromEntries(Object.keys(ids).map(s => [s, { id: ids[s] }])), enchants: {}, manual: {} }; }; }
 function smallPool(cfg) { ['imp', 'succubus'].forEach(k => { cfg.pets[k].mana = 250; cfg.pets[k].mp5PerOwnerInt = 0.02; }); }
+// 3% haste on top of the gear and the Major Spellstone's 2% spell haste, for every build.
+function hasted(cfg) { cfg.extra = Object.assign({}, cfg.extra, { hastePct: 3 }); const c = cfg.consumables; c.buildOil = Object.assign({}, c.buildOil || WL.CONSUMABLES.buildOil, { on: false }); c.majorSpellstone = Object.assign({}, c.majorSpellstone || WL.CONSUMABLES.majorSpellstone, { on: true }); }
 function pvpGear(cfg) { cfg.gearMode = null; cfg.gearBuilder = { on: true, slots: { chest: { id: 272560 }, hands: { id: 272556 }, legs: { id: 272561 } }, enchants: {}, manual: {} }; }
 const SCENES = [
   { name: '1 target', targets: 1, seeds: [1, 2, 3] },
@@ -123,6 +125,10 @@ const SCENES = [
   // (with a Troll's Berserking on top), +300 health, 10 MP5.
   { name: 'world buff (15% speed)', targets: 1, seeds: [36], bases: ['plain', 'p1'],
     setup: cfg => { const c = cfg.consumables || (cfg.consumables = {}); c.worldBuff = Object.assign({}, c.worldBuff || WL.CONSUMABLES.worldBuff, { on: true }); } },
+  // Sim v302: your haste speeds up your demon - the Imp's cast by all of it, a swing not by the Spellstone's 2%. The one build with
+  // an Imp has no haste of its own, so without these scenes no fight has a Firebolt with haste.
+  { name: 'haste and Major Spellstone, your demon', targets: 1, seeds: [64], needPet: true, bases: ['plain', 'p1'], setup: hasted },
+  { name: 'haste and Major Spellstone, an Imp', targets: 1, seeds: [65], onlyPet: 'imp', setup: hasted },
 ];
 const ctx = { moving: false, petDistance: 0 };
 let fights = 0, failures = 0;
