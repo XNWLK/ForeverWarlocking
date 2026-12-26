@@ -5,6 +5,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-26
+
+**Gear**
+- The boots in Phase 1 BiS gear have the enchant "Speed" instead of 6 spell power, as in the sim: every build does about 5 DPS
+  less in it, and so does the sim average. The other gear choices do the same damage as before.
+
 ### 2026-12-25
 
 **Gear**
