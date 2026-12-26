@@ -10,6 +10,8 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 **Gear**
 - The boots in Phase 1 BiS gear have the enchant "Speed" instead of 6 spell power, as in the sim: every build does about 5 DPS
   less in it, and so does the sim average. The other gear choices do the same damage as before.
+- With "Speed" on your boots you walk 8% faster: in Phase 1 BiS and Realistic Pre-BiS gear, and in gear of your own that has it.
+  Your character sheet says so.
 
 ### 2026-12-25
 

@@ -56,6 +56,7 @@ const { whyOld, oldText } = await js('bests.js');
 const { bossChallenge, makeBossFight } = await js('bosses.js');
 const { lessonsFor, judgeLesson } = await js('lessons.js');
 const { makeLink, readLink } = await js('share.js');
+const { walkBonus } = await js('controls.js');
 
 // ---------- keeping score ----------
 const problems = [];
@@ -521,6 +522,19 @@ Object.keys(CONFIGS).forEach(k => attempt(k, () => {
   check(same(WL.settingsSnapshot(back), WL.settingsSnapshot(CONFIGS[k])), 'settings code, ' + k + ': not the same after decoding');
   check(WL.encodeSettings(back) === code, 'settings code, ' + k + ': another code the second time');
 }));
+// "Speed" on the boots: 8% faster in Phase 1 BiS and Realistic Pre-BiS, not in Max Pre-BiS; in gear of your own when the code has it.
+WL.BUILDS.concat([Object.assign(copy(WL.BUILDS[0]), { key: 'custom' })]).forEach(b => attempt('walking, ' + b.key, () => {
+  [['p1Bis', 8], ['preBis', 8], ['maxBis', 0]].forEach(([mode, pct]) => check(walkBonus(WL, b, settings({}, mode)) === pct, 'walking, ' + b.key + ', ' + mode + ': ' + walkBonus(WL, b, settings({}, mode)) + '%'));
+}));
+attempt('walking, gear of its own', () => {
+  const own = copy(CONFIGS['gear of its own']);
+  check(walkBonus(WL, demo, own) === 0, 'walking, gear of its own without Speed: ' + walkBonus(WL, demo, own) + '%');
+  own.gearBuilder.enchants.feet = { custom: { name: 'Speed', stats: {}, text: 'Movement speed +8%' } };
+  const back = WL.pageDefaultConfig(); WL.applySettings(back, WL.decodeSettings(WL.encodeSettings(own)));
+  check(walkBonus(WL, demo, back) === 8, 'walking, a code with Speed: ' + walkBonus(WL, demo, back) + '%');
+  back.gearBuilder.on = false;
+  check(walkBonus(WL, demo, back) === 0, 'walking, gear builder off: ' + walkBonus(WL, demo, back) + '%');
+});
 let throwsAt = 0;
 try { WL.decodeSettings('WFS1:not a code'); } catch (e) { throwsAt++; }
 try { WL.decodeBuild('WFB1:not a code'); } catch (e) { throwsAt++; }

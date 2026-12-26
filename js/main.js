@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildChamber, makeRangeRings, dropRangeRings, HALF } from './chamber.js';
 import { makeDummy, makeBeam } from './models.js';
 import { makeWarlock } from './warlock.js';
-import { createControls } from './controls.js';
+import { createControls, walkBonus } from './controls.js';
 import { createHud, ACTION_CODES, RACIAL_ICON } from './hud.js';
 import { createCombat, actionBarFor, bookSpells } from './combat.js';
 import { createSpellbook } from './spellbook.js';
@@ -1274,6 +1274,8 @@ function newCharacter() {
   document.getElementById('btnBosses').classList.toggle('on', !!bossId);
   targets = bossId ? challenge.targets : Math.max(1, Math.min(3, Number(challenge ? challenge.targets : getSetting('dummies')) || 1));
   config = buildConfig();
+  const walkPct = walkBonus(WL, build, config);            // "Speed" on your boots
+  controls.setPace(walkPct);
   const fight = fightOptions();
   combat = createCombat({ WL: WL, build: build, raceKey: raceKey, config: config, dummyHealth: dummyHealth, targets: targets,
                           timedDuration: fight.timed ? fight.seconds : 0, onEvent: onCombatEvent, petMeleeRange: petMeleeRange(config, build.pet),
@@ -1303,6 +1305,7 @@ function newCharacter() {
     builds: allBuilds(), timed: fight.timed, endless: fight.endless,
     petHurts: config.fight.petDmgTaken > 0,                 // your demon takes damage in this fight (its health bar shows numbers)
     gearMode: config.gearMode, gearChoice: gearPreset(), gearCustom: gearCustom,   // the gear worn ('p1Bis' | 'preBis' | 'maxBis' | an imported code's own), the choice kept, whether that choice is in use
+    walkPct: walkPct,
     maxRange: Math.max.apply(null, ranges.concat([0])),
     lessonKey: build.custom ? 'c' + hash(getSetting('buildCode')) : build.key,  // lessons and progress are kept per build
     // A boss fight names its targets and sums the adds in the meter.

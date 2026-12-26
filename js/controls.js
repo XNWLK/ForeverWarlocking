@@ -15,6 +15,14 @@ const TOUCH_TURN = 0.007;
 const EYE_HEIGHT = 1.7;
 const PLAYER_RADIUS = 0.6;
 
+// How much faster you walk in this gear, in percent: 8 with "Speed" on the boots (Xn, 2026-12-26: "add the speed"). Phase 1 BiS and
+// Realistic Pre-BiS have it, and gear of your own from the DPS sim can. The sim has no walking, so its data holds only the name.
+export function walkBonus(WL, build, config) {
+  const worn = WL.cfgFor ? WL.cfgFor(build, config) : config, gb = worn && worn.gearBuilder;
+  const feet = gb && gb.on && gb.enchants && gb.enchants.feet;
+  return feet && feet.custom && feet.custom.name === 'Speed' ? 8 : 0;
+}
+
 function wrapAngle(a) {
   while (a > Math.PI) a -= Math.PI * 2;
   while (a < -Math.PI) a += Math.PI * 2;
@@ -43,6 +51,7 @@ export function createControls(canvas, camera, world) {
   // Moved by something else: steer = you run that way and the keys do nothing (fear), shove = a push that dies away
   // (a knockback). Both count as moving.
   let steer = null;
+  let pace = 1;                                           // the boots' enchant: 1.08 with Speed (setPace)
   const shove = { x: 0, z: 0, fade: 5 };
 
   function reset() {
@@ -198,7 +207,7 @@ export function createControls(canvas, camera, world) {
       player.moving = true;
     }
     if (player.moving && !steer && (forward || sideways)) {
-      const length = Math.hypot(forward, sideways), speed = forward / length < -0.5 ? BACK_SPEED : RUN_SPEED;   // mostly backward is slower
+      const length = Math.hypot(forward, sideways), speed = (forward / length < -0.5 ? BACK_SPEED : RUN_SPEED) * pace;   // mostly backward is slower
       const f = forward / length * speed * dt, s = sideways / length * speed * dt;
       const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
       player.x += -sin * f + cos * s;                     // forward is (-sin, -cos), right is (cos, -sin)
@@ -253,6 +262,7 @@ export function createControls(canvas, camera, world) {
       view.offset = 0;
       view.pitch = Math.min(1.45, Math.max(world.minPitch != null ? world.minPitch : -0.12, view.pitch + pitch));
     },
+    setPace: function (percent) { pace = 1 + percent / 100; },
     jump: function () { jumpAsked = true; },
     setStart: function (x, z, yaw) { start.x = x; start.z = z; start.yaw = yaw; },
     // Fear: run that way (yards a second) until steer(null). Knockback: a push of that speed that dies away, with a hop.

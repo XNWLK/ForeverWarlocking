@@ -225,6 +225,7 @@ export function createExtras(WL, handlers) {
   // The items you wear, when the imported settings come from the Warlock SIM's gear builder. The numbers above
   // already hold them (the sim adds them up into the gear values); this only says what they are.
   function gearList() {
+    const quick = character.walkPct ? el('p', 'Your boots have the enchant Speed: you walk ' + character.walkPct + '% faster.', 'hint') : null;
     if (config && (config.gearMode === 'p1Bis' || config.gearMode === 'preBis' || config.gearMode === 'maxBis')) {   // the gear choice (item names are not in the copy)
       sheetBody.appendChild(el('h3', 'Your gear'));
       sheetBody.appendChild(el('p', config.gearMode === 'p1Bis'
@@ -233,6 +234,7 @@ export function createExtras(WL, handlers) {
         ? 'This build wears its own Max Pre-BiS gear from the Warlock SIM: the best Phase 1 items for it, whatever reputation or gold they take, with their enchants.' + (config.consumables && config.consumables.cerebralCortex && config.consumables.cerebralCortex.on && config.consumables.rumseyRumBlackLabel && config.consumables.rumseyRumBlackLabel.on
           ? ' It also brings Rumsey Rum Black Label (+15 Stamina) and Cerebral Cortex Compound (+25 Intellect).' : '') + ' The numbers above already hold it.'
         : 'This build wears its own Realistic Pre-BiS gear from the Warlock SIM: blue Phase 1 items within reach, with their enchants. The numbers above already hold it.', 'hint'));
+      if (quick) sheetBody.appendChild(quick);
       sheetBody.appendChild(el('p', 'Phase 1 BiS, Realistic or Max Pre-BiS: the gear choice under Your character in the bar on the right.', 'hint'));
       return;
     }
@@ -261,6 +263,7 @@ export function createExtras(WL, handlers) {
     table.appendChild(body);
     table.className = 'gear';
     sheetBody.appendChild(table);
+    if (quick) sheetBody.appendChild(quick);
     sheetBody.appendChild(el('p', 'From the gear builder of the Warlock SIM, brought over with Import. The numbers above already hold these items.', 'hint'));
   }
   function talentSheet() {
