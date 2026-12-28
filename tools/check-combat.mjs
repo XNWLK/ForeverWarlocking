@@ -114,6 +114,9 @@ const SCENES = [
   { name: 'Briarwood Reed, Jewel of the Guard Captain, forest + marsh', targets: 1, seeds: [59], bases: ['plain', 'page'], setup: ownGear({ trinket1: 12930, trinket2: 270225 }, { zone: 'forest,marsh' }) },
   { name: 'Scented Runewood Brooch, Blackhand\'s Breadth, furbolg + orc', targets: 1, seeds: [61, 62], bases: ['plain', 'page'], setup: ownGear({ trinket1: 269741, trinket2: 13965 }, { bossType: 'furbolg,orc' }) },
   { name: 'Scented Runewood Brooch, Mark of the Champion, demon', targets: 1, seeds: [63], bases: ['plain', 'page'], setup: ownGear({ trinket1: 269741, trinket2: 23207 }, { bossType: 'demon', zone: 'desert,city' }) },
+  // Sim v303: Left Tusk of Umbrinoth (Demons only) - Shadow and Fire at once, with Demonic Sacrifice's 15%; curses roll it, once per enemy.
+  { name: 'Left Tusk of Umbrinoth, Prism of Duality, demon', targets: 1, seeds: [66, 67], bases: ['plain', 'page'], setup: ownGear({ trinket1: 278990, trinket2: 278304 }, { bossType: 'demon' }) },
+  { name: 'Left Tusk of Umbrinoth, demon, 2 targets', targets: 2, seeds: [68], bases: ['plain', 'page'], setup: ownGear({ trinket1: 278990 }, { bossType: 'demon' }) },
   { name: 'Searing Dagger, Prism of Duality, Rain of Fire on 3', targets: 3, seeds: [55], filler: 'rainOfFire', bases: ['plain', 'page'], setup: ownGear({ mainHand: 273003, back: 14134, trinket1: 278304, trinket2: 272438 }) },
   // Sim v294: a demon out of mana acts as soon as Life Tap (Demonic Energies) or Judgement of Wisdom gives it enough. A small mana
   // pool, so that it runs dry early; once without Judgement of Wisdom, so that Life Tap alone wakes it.

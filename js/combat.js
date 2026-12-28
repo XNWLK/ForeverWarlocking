@@ -1321,7 +1321,8 @@ export function createCombat(opts) {
   // The engine's trHit: one shot of a summoned helper (Zarla's Snack Pouch's whelp, 'dmgOver'). No spell power: min..max
   // (× boss type / zone), your spell hit (hitNow) and sheet crit (× critMultiplier), Curse of the Elements on Shadow / Fire
   // / Arcane / Frost. It hits the engine's boss: dummy 1, or the first one standing once it fell. One row for all targets.
-  const COE_SCHOOLS = { shadow: 1, fire: 1, arcane: 1, frost: 1 };
+  // Sim v303: 'shadowflame' is Shadow and Fire at once (Left Tusk of Umbrinoth); an enemy immune to one of the two still takes it.
+  const COE_SCHOOLS = { shadow: 1, fire: 1, arcane: 1, frost: 1, shadowflame: 1 };
   // Sim v252: tx > 1 = on that extra target (a proc that rolled there); a school list (Prism of Duality: Nature or Arcane)
   // picks one on R.proc after the amount, as the engine's trHit.
   function trHit(x, u, tx) {
@@ -1341,6 +1342,7 @@ export function createCombat(opts) {
       if (immuneTo(ti, school)) { emit(Object.assign({ type: 'miss', key: key, target: ti, immune: true }, look)); return; }   // boss fights only
     }
     if (debuff(ti, 'coe') && COE_SCHOOLS[school]) amt *= 1 + SPELLS.curseOfElements.dmgTakenPct / 100;
+    if (u.sacBonus) amt *= 1 + stats.sacPct / 100;                      // sim v303: Demonic Sacrifice's 15% (Left Tusk of Umbrinoth)
     const crit = R.crit() * 100 < itemCrit(ti);
     if (crit) amt *= cb.critMultiplier;
     deal(key, amt, crit, false, ti, look);

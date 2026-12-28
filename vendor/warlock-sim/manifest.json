@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "57ecd48",
-    "subject":  "v302: your haste speeds up your demon; Haste +1% enchants for Shadow Demo and Incinerate Pandemic",
+    "commit":  "5b6594c",
+    "subject":  "v303: Left Tusk of Umbrinoth from a combat log (2.6 procs a minute, Shadow and Fire at once, Demonic Sacrifice counts)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-26 19:21",
+    "synced":  "2026-12-28 02:02",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

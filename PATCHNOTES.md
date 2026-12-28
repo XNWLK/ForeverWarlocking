@@ -5,6 +5,12 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-28
+
+**Items (for a settings code with gear of its own)**
+- Left Tusk of Umbrinoth (works against Demons only) goes off more often: 2.6 times a minute, it was 2. Its damage is Shadow and
+  Fire at once, and Demonic Sacrifice's 15% counts for it (Imp or Succubus). As in the sim, v303.
+
 ### 2026-12-26
 
 **Gear**
