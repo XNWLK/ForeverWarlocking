@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "5b6594c",
-    "subject":  "v303: Left Tusk of Umbrinoth from a combat log (2.6 procs a minute, Shadow and Fire at once, Demonic Sacrifice counts)",
+    "commit":  "aeb0d55",
+    "subject":  "v304: hover over \"still pays off\" in the rotation for what it means and the seconds for your build",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-28 02:02",
+    "synced":  "2026-12-29 18:59",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
