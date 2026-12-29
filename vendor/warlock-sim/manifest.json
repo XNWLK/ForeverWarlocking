@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "aeb0d55",
-    "subject":  "v304: hover over \"still pays off\" in the rotation for what it means and the seconds for your build",
+    "commit":  "ba0dc95",
+    "subject":  "v305: the seconds behind \"still pays off\" count that a DoT is always recast while its full time fits",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-29 18:59",
+    "synced":  "2026-12-29 19:29",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
