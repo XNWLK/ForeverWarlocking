@@ -5,6 +5,13 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2026-12-31
+
+**Tooltips**
+- Nine spells and talents say what the game says now: Improved Drains (no longer names Wrack), Fel Domination (5.5 seconds),
+  Demonic Brand, Soul Harvesting, Fel Concentration, Intensity, Life Tap, Immolate and Curse of the Elements. Only the texts
+  changed, not the fights.
+
 ### 2026-12-28
 
 **Items (for a settings code with gear of its own)**

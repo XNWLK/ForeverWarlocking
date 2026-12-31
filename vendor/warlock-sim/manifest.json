@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "ba0dc95",
-    "subject":  "v305: the seconds behind \"still pays off\" count that a DoT is always recast while its full time fits",
+    "commit":  "657caf2",
+    "subject":  "v306: tooltips with the game\u0027s current texts (Improved Drains no longer names Wrack)",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-29 19:29",
+    "synced":  "2026-12-31 18:15",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",
