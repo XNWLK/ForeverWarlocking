@@ -1,9 +1,9 @@
 {
     "source":  "Warlock DPS sim (sibling project)",
-    "commit":  "657caf2",
-    "subject":  "v306: tooltips with the game\u0027s current texts (Improved Drains no longer names Wrack)",
+    "commit":  "a1172d8",
+    "subject":  "v307: demons act on 0.81 s steps (Firebolt every 2.43 s), Life Tap bonuses multiply, Bane of Havoc\u0027s level factor, resistance line, measured proc rates",
     "uncommittedChanges":  false,
-    "synced":  "2026-12-31 18:15",
+    "synced":  "2027-01-01 20:05",
     "files":  [
                   "data/consumables.js",
                   "data/config.js",

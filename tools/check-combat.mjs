@@ -122,6 +122,9 @@ const SCENES = [
   // pool, so that it runs dry early; once without Judgement of Wisdom, so that Life Tap alone wakes it.
   { name: 'demon out of mana', targets: 1, seeds: [56], needPet: true, setup: smallPool },
   { name: 'demon out of mana, no Judgement of Wisdom', targets: 1, seeds: [57], needPet: true, setup: cfg => { smallPool(cfg); cfg.debuffs.judgementOfWisdom.on = false; } },
+  // Sim v307: Demonheart Raiment (5) times Improved Life Tap (1.44), for every build, demons with Demonic Energies included.
+  { name: 'Demonheart Raiment (5), Improved Life Tap', targets: 1, seeds: [69], bases: ['plain'], talents: { improvedLifeTap: 2 },
+    setup: ownGear({ head: 280887, shoulder: 280882, chest: 280883, legs: 280886, feet: 280889 }) },
   { name: 'PvP set', targets: 1, seeds: [39], bases: ['plain'], setup: pvpGear },
   { name: 'PvP set, no Bane talent', targets: 1, seeds: [40], bases: ['plain'], setup: pvpGear, talents: { bane: 0 } },
   // Sim v268: the world buff (off by default) - 15% cast speed as a factor of its own, also your demon's casts and swings

@@ -379,6 +379,25 @@ attempt('refusals', () => {
   two.setTarget(1);
   check(two.press('corruption', STILL).reason === 'dead', 'a spell at a dead dummy');
 });
+// Sim v307: the demon gets its share of the whole tap, also of what your full bar wastes (the sim never taps that early, so no fight of
+// check-combat sees it), and picks its next spell on steps of 0.81 s from the pull, also when you send it in again later.
+attempt('demon, a tap into a full bar', () => {
+  const c = fresh(demo, 'human'), share = WL.talentValue(demo, 'demonicEnergies', 'tapPct');
+  c.press('curseOfElements', STILL); c.update(c.readyAt(), STILL);
+  c.state.mana = c.stats.maxMana; c.pet.mana = 0; c.pet.lastRegen = c.state.t;
+  check(share > 0 && c.press('lifeTap', STILL).ok, 'no Life Tap with a full bar');
+  check(Math.abs(c.pet.mana - c.tapGain() * share / 100) < 1e-6, 'the demon got ' + c.pet.mana + ' mana from a wasted tap of ' + c.tapGain());
+});
+attempt('demon, its steps', () => {
+  const log = [], c = fresh(by('demo_pact_fire'), 'human', {}, { log });
+  c.press('shadowBolt', STILL);                                        // a precast: the pull is at an odd moment
+  c.update(c.state.cast.end, STILL); const pull = c.state.fightStart;
+  c.update(pull + 20, STILL); c.petCommand('follow'); c.update(pull + 21.1, STILL); c.petCommand('attack', 1); c.update(pull + 40, STILL);
+  const at = log.filter(e => e.type === 'petCast' && e.key === 'pet:firebolt').map(e => (e.at - pull) / WL.PET_STEP_S);
+  check(at.length > 12, 'only ' + at.length + ' Firebolts in 40 s');
+  check(at.every(x => Math.abs(x - Math.round(x)) < 1e-4), 'a Firebolt between two steps: ' + at.map(x => x.toFixed(3)).join(' '));
+  check(at.slice(1, 7).every((x, i) => Math.round(x - at[i]) === 3), 'Firebolts not every three steps: ' + at.slice(0, 7).map(x => x.toFixed(2)).join(' '));
+});
 attempt('demon', () => {
   const log = [], c = fresh(demo, 'human', { petDmgTaken: 2000 }, { log }), before = c.stats.sp + '/' + c.table.shadowBolt.directDmg;
   c.press('corruption', STILL);

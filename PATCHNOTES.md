@@ -5,6 +5,22 @@ the [releases on GitHub](https://github.com/XNWLK/ForeverWarlocking/releases) ma
 
 ## Since v0.9.0
 
+### 2027-01-01
+
+**Fights** (as in the sim, v307, from combat logs of the real game)
+- Your demon picks its next spell only every 0.81 seconds. The Imp's Firebolt therefore goes out every 2.43 seconds instead of every 2
+  (every 1.62 with a lot of haste), and Lash of Pain every 12.15 seconds. Fire Demo does about 4% less damage and is now the last of the
+  five builds; the others stay nearly the same. Bests from before may be marked as old.
+- Life Tap: the set bonus of Demonheart Raiment (5) multiplies with Improved Life Tap (44% more mana together, it was 40%).
+- Demonic Energies gives your demon its share of the whole Life Tap, also of the mana your full bar wastes.
+- Bane of Havoc copies a little less onto an enemy above your level (92% of the copy on a level 63 one).
+- An enemy's resistance that your Spell Pierce and Spell Penetration leave takes more off your damage than before (only in fights
+  with resistances).
+
+**Items**
+- How often they go off: Prism of Duality 2.65 times a minute (it was 2.6), Left Tusk of Umbrinoth 2.15 (2.6), Farraki Kris 1.8 (1.75),
+  Spire of Hakkar 2 (1.85), which no longer goes off from curses, Bane of Havoc or Rain of Fire's cast.
+
 ### 2026-12-31
 
 **Tooltips**

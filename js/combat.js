@@ -126,7 +126,8 @@ export function createCombat(opts) {
   const coeFromOthers = !!(cfg.debuffs && cfg.debuffs.coeOther && cfg.debuffs.coeOther.on);
   const armorRed = WL.armorReduction(cfg);
   const petMeleeRange = opts.petMeleeRange || 5;
-  const havocPct = table.baneOfHavoc ? SPELLS.baneOfHavoc.havocPct / 100 : 0;
+  // Sim v307: a copied hit loses the health the enemy's level adds (x 0.916 on a level 63 one).
+  const havocPct = table.baneOfHavoc ? SPELLS.baneOfHavoc.havocPct / 100 * WL.levelCopyFactor(cfg) : 0;
   // The 5-second rule (Xn, 2026-10-06; as in the engine): Spirit gives mana back only while you have spent none for
   // FSR seconds - WL.spiritRegen2s every 2 seconds (sim v250: Spirit / 2 up to 50 Spirit, 12.5 + Spirit / 4 above), counted evenly. A spell with a cast time spends its mana when the
   // cast is complete, an instant or a channel when it starts. Nothing comes back while a channel runs. Life Tap costs health, not mana: it does not restart the
@@ -363,9 +364,8 @@ export function createCombat(opts) {
     return true;
   }
   // What one Life Tap gives (before the bar's limit).
-  // Sim v251: + the sets' Life Tap bonus (Demonheart Raiment 5: 20%), added to Improved Life Tap's.
-  const GEAR_TAP = WL.gearTapPct ? WL.gearTapPct(cfg) : 0;
-  function tapGain() { return (SPELLS.lifeTap.manaBase + stats.spi) * (1 + (tv('improvedLifeTap', 'manaPct') + GEAR_TAP) / 100); }
+  // Sim v251: with the sets' Life Tap bonus (Demonheart Raiment 5: 20%); v307: times Improved Life Tap's, not added to it.
+  function tapGain() { return (SPELLS.lifeTap.manaBase + stats.spi) * WL.tapMult(cfg, build); }
   // A DoT that still had time left is cast over (or pushed off by another Bane): the ticks it had left are lost.
   // Kept for the review; it changes nothing in the fight.
   function noteClip(ti, oldKey, by) {
@@ -632,7 +632,7 @@ export function createCombat(opts) {
     if (R.hit() * 100 >= binHit(key, ti, hitNow())) { r.misses++; emit({ type: 'miss', key: key, target: ti }); return false; }   // + a hit trinket (the engine's missRoll), + Spell Pierce hit (sim v268)
     if (binResisted(key, ti)) { r.misses++; r.resisted = (r.resisted || 0) + 1; emit({ type: 'miss', key: key, target: ti, resisted: true }); return false; }   // sim v205
     r.landed++;
-    if (IFX.length) itemOnLand(ti, landCT);                    // sim v264: Soulrip Staff (the engine's land / landExtra)
+    if (IFX.length) itemOnLand(ti, landCT, false, false, s.kind === 'utility');                    // sim v264: Soulrip Staff (the engine's land / landExtra)
     if (key === 'baneOfAgony') { S.ampUp = false; if (AMP_BTN) delete S.buffs.amplifyCurse; }   // Amplify Curse spent on a Bane that landed
     if (s.kind === 'utility') {
       if (key === 'curseOfElements') { if (debuff(ti, 'coex')) curseOff(ti, 'curseOfExhaustion', key); t.deb.coe = S.t + s.duration; emit({ type: 'apply', key: key, target: ti }); if (PRC_CURSE) trOnCurse(key, ti); }
@@ -952,6 +952,10 @@ export function createCombat(opts) {
   }
   function petAct() {                       // its spell: Firebolt again and again, Lash of Pain whenever it is ready
     if (!P.c.spell || (S.t >= endAt() - EPS)) return;
+    // Sim v307: a demon picks its next spell only on steps of 0.81 s, counted from the pull - a Firebolt of more than 1.62 s goes out
+    // every 2.43 s, a shorter one every 1.62 s.
+    const ft = fightTime(S.t), step = WL.petStepAt(ft);
+    if (step > ft + 1e-6) { petEvent(S.t + (step - ft), 2, 'petAct'); return; }
     petRegen();
     const sp = P.c.spell;
     if (FS && P.key === 'imp' && P.fsUntil <= S.t + EPS && fireShieldCast()) return;   // sim v248: Fire Shield on the tank
@@ -1079,9 +1083,9 @@ export function createCombat(opts) {
       res.track.tapLost += Math.max(0, gain - (S.mana - before));
       if ((lastCtx && lastCtx.moving) || forcedMove()) res.track.tapsMoving++;
       emit({ type: 'mana', source: 'Life Tap', amount: S.mana - before });
-      if (P && tv('demonicEnergies')) {     // Demonic Energies: the pet gains a share of the mana you gained
+      if (P && tv('demonicEnergies')) {     // Demonic Energies: the pet gains a share of the whole tap, also of what your full bar wasted (sim v307)
         petRegen();
-        P.mana = Math.min(P.maxMana, P.mana + (S.mana - before) * tv('demonicEnergies', 'tapPct') / 100);
+        P.mana = Math.min(P.maxMana, P.mana + gain * tv('demonicEnergies', 'tapPct') / 100);
         petWake();
       }
       S.decideSeq = order++;
@@ -1394,9 +1398,10 @@ export function createCombat(opts) {
   // an instant; an area channel's cast on WL.AREA_CAST_S, on each other enemy only for areaCastPerTarget. One row per item.
   const IFX = (WL.equippedItemFx ? WL.equippedItemFx(cfg) : []).filter(function (x) { return x.fx.proc; })
     .map(function (x) { return { id: x.id, fx: x.fx, p: x.fx.proc, icdUntil: -1, leech: {} }; });
-  function itemOnLand(ti, castT, areaCast, aoe) {
+  function itemOnLand(ti, castT, areaCast, aoe, noDmg) {
     IFX.forEach(function (x) {
       const p = x.p;
+      if (p.dmgOnly && (aoe || noDmg)) return;                       // sim v307: Spire of Hakkar, not on a curse or Rain of Fire's cast
       if (p.kind !== 'ppmCast' || S.t < x.icdUntil - EPS || (areaCast && !p.areaCastPerTarget)) return;
       if (p.chancePct ? p.chancePct < 100 && R.proc() * 100 >= p.chancePct   // sim v294: a chance per landing (Searing Dagger: always)
         : R.proc() >= p.procsPerMin * (aoe ? WL.AREA_CAST_S : Math.max(p.minCast, castT || 0)) / 60) return;
@@ -1604,7 +1609,7 @@ export function createCombat(opts) {
     if (!check) { noteClip(ti, 'baneOfAgony', 'baneOfHavoc'); noteClip(ti, 'baneOfDoom', 'baneOfHavoc'); delete T[ti].dots.baneOfAgony; delete T[ti].dots.baneOfDoom; }
     engage(ti);                                                       // the fight begins with it, as with any instant
     S.havoc = { target: ti, expires: S.t + SPELLS.baneOfHavoc.duration };
-    if (IFX.length) itemOnLand(ti, 0);                                // sim v264: a curse on its target
+    if (IFX.length) itemOnLand(ti, 0, false, false, true);                         // sim v264: a curse on its target
     if (PRC_CURSE) { landCT = 0; trOnCurse('baneOfHavoc', ti); }   // sim v252: a harmful cast (an instant: the chance on minCast)
     row('baneOfHavoc').casts++;
     S.presses.push({ t: S.t, k: 'baneOfHavoc', target: ti });
@@ -1734,8 +1739,9 @@ export function createCombat(opts) {
   // comes (its updateTime), so ticks after the last one before the end never count there.
   // Sim v248 (Demon Armor's ticks made it show): the engine's last event before the end is its next decision when you are
   // free by then (a decide at that moment, then idle steps up to the end), so the ticks up to the end count; when a cast or
-  // global cooldown runs past the end, the ticks after the last event do not. Checks only (ENGINE_END).
-  function endRegen() { if (RGN && ENGINE_END && readyAt() <= endAt() + EPS) regenTo(endAt()); }
+  // global cooldown runs past the end, the ticks after the last event do not. Nor while a channel runs past the end (sim v307's
+  // sync: a Hellfire; Firebolt used to land right at the end and hid it). Checks only (ENGINE_END).
+  function endRegen() { if (RGN && ENGINE_END && !(S.channel && S.channel.end > endAt() + EPS) && readyAt() <= endAt() + EPS) regenTo(endAt()); }
   function advance(to, noRgn) {
     if (to <= S.t) return;
     if (RGN && !noRgn) regenTo(to);                      // sim v238: health regeneration ticks
